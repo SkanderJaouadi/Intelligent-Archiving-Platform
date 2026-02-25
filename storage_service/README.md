@@ -20,16 +20,17 @@ List buckets:
 python main.py list-buckets
 
 Create bucket:
-python main.py create-bucket <name>
+python main.py create-bucket <name_>
 
 Upload file:
-python main.py upload <bucket> <local_file> <object_name>
+python main.py upload <bucket_name> <local_file> <object_name>
 
 Get metadata:
-python main.py metadata <bucket> <object>
+python main.py metadata <bucket_name> <object_name>
 
 Delete file:
-python main.py delete-file <bucket> <object>
+python main.py delete-file <bucket_name> <object_name>
+
 ---
 
 ## Integration
