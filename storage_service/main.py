@@ -1,12 +1,12 @@
 import argparse
 
-from ceph_storage.buckets import (
+from storage_service.buckets import (
     create_bucket,
     list_buckets,
     delete_bucket,
 )
 
-from ceph_storage.objects import (
+from storage_service.objects import (
     upload_file,
     list_files,
     delete_file,
