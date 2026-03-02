@@ -35,7 +35,9 @@ poetry install
 
 ### 2️⃣ Install PaddlePaddle GPU (Required)
 
-PaddleOCR‑VL requires PaddlePaddle GPU runtime.
+PaddleOCR‑VL requires the **PaddlePaddle GPU runtime**.
+
+⚠️ The following command is **for NVIDIA GPUs (CUDA 12.6)**.
 
 Install it **inside the Poetry environment**:
 
@@ -48,6 +50,8 @@ Verify installation:
 ```bash
 poetry run python -c "import paddle; print(paddle.device.get_device())"
 ```
+
+For more details about PaddleOCR‑VL usage and configuration, see **[the documentation](https://www.paddleocr.ai/latest/en/version3.x/pipeline_usage/PaddleOCR-VL.html)**.
 
 ---
 
