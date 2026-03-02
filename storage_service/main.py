@@ -1,17 +1,17 @@
 import argparse
 
-from storage_service.buckets import (
+from bucket import (
     create_bucket,
     list_buckets,
     delete_bucket,
 )
 
-from storage_service.objects import (
+from object import (
     upload_file,
     list_files,
     delete_file,
     get_file_metadata,
-    read_file_content,
+    get_file_stream,
 )
 
 
@@ -44,7 +44,7 @@ def main():
     meta.add_argument("bucket")
     meta.add_argument("object")
 
-    read = sub.add_parser("read")
+    read = sub.add_parser("get")
     read.add_argument("bucket")
     read.add_argument("object")
 
@@ -71,8 +71,8 @@ def main():
     elif args.command == "metadata":
         print(get_file_metadata(args.bucket, args.object))
 
-    elif args.command == "read":
-        print(read_file_content(args.bucket, args.object))
+    elif args.command == "get":
+        print(get_file_stream(args.bucket, args.object))
 
 
 if __name__ == "__main__":

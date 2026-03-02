@@ -1,4 +1,5 @@
 from config.config import get_client
+from io import BytesIO
 
 client = get_client()
 
@@ -38,10 +39,12 @@ def get_file_metadata(bucket, object_name):
     )
 
     return {
-        "size": response["ContentLength"],
-        "content_type": response["ContentType"],
-        "last_modified": str(response["LastModified"]),
-        "metadata": response["Metadata"],
+        "size": response.get("ContentLength"),
+        "content_type": response.get("ContentType"),
+        "last_modified": str(response.get("LastModified")),
+        "etag": response.get("ETag"),
+        "accept_ranges": response.get("AcceptRanges"),
+        "user_metadata": response["Metadata"],
     }
 
 

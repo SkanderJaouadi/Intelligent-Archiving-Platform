@@ -9,7 +9,7 @@ Reusable Ceph (S3 compatible) storage layer using boto3.
 - Upload files
 - List files
 - Retrieve metadata
-- Read file content
+- Get file content
 - Delete files
 
 ---
@@ -17,19 +17,19 @@ Reusable Ceph (S3 compatible) storage layer using boto3.
 ## CLI Usage
 
 List buckets:
-python main.py list-buckets
+poetry run python main.py list-buckets
 
 Create bucket:
-python main.py create-bucket <name_>
+poerty run python main.py create-bucket <name_>
 
 Upload file:
-python main.py upload <bucket_name> <local_file> <object_name>
+poetry run python main.py upload <bucket_name> <local_file> <object_name>
 
 Get metadata:
-python main.py metadata <bucket_name> <object_name>
+poetry run python main.py metadata <bucket_name> <object_name>
 
 Delete file:
-python main.py delete-file <bucket_name> <object_name>
+poetry run python main.py delete-file <bucket_name> <object_name>
 
 ---
 

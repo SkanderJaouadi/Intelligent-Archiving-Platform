@@ -2,9 +2,9 @@ import boto3
 from botocore.client import Config
 
 
-ACCESS_KEY = 'OK2J2KRA0WIKGQNK8QEP'
-SECRET_KEY = '6kJtmVwCJxnAlelP0RCqjSv16fg9ARdJlSyfDdCA'
-ENDPOINT = 'http://172.20.70.79:8000/' 
+ACCESS_KEY = os.getenv("CEPH_ACCESS_KEY")
+SECRET_KEY = os.getenv("CEPH_SECRET_KEY")
+ENDPOINT = os.getenv("CEPH_ENDPOINT")
 
 def get_client():
     return boto3.client(
