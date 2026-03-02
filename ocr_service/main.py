@@ -37,6 +37,7 @@ def run_ocr(
         use_doc_orientation_classify=True,
         use_doc_unwarping=True,
         use_layout_detection=True,
+        use_ocr_for_image_block=True
     )
 
     print("Running prediction...")
