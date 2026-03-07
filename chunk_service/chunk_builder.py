@@ -1,8 +1,10 @@
+# chunk_builder.py
+
 import os
 import re
+import json
 from typing import List, Dict
 from pathlib import Path
-
 from transformers import AutoTokenizer
 
 # ---------------------------
@@ -10,7 +12,7 @@ from transformers import AutoTokenizer
 # ---------------------------
 
 def normalize_text(text: str) -> str:
-    """Clean OCR text: remove extra spaces, fix RTL artifacts, normalize line breaks."""
+    """Clean OCR text: remove extra spaces, normalize line breaks."""
     text = re.sub(r"\s+", " ", text)
     return text.strip()
 
@@ -20,19 +22,17 @@ def count_tokens(text: str, tokenizer) -> int:
 
 def merge_blocks(blocks: List[Dict]) -> Dict:
     """Merge multiple blocks into a single chunk with combined bbox and polygons."""
-    all_bboxes = [b['block_bbox'] for b in blocks]
-    min_x = min([b[0] for b in all_bboxes])
-    min_y = min([b[1] for b in all_bboxes])
-    max_x = max([b[2] for b in all_bboxes])
-    max_y = max([b[3] for b in all_bboxes])
+    all_bboxes = [b['block_bbox'] for b in blocks if b.get("block_bbox")]
+    if not all_bboxes:
+        bbox = [0, 0, 0, 0]
+    else:
+        min_x = min([b[0] for b in all_bboxes])
+        min_y = min([b[1] for b in all_bboxes])
+        max_x = max([b[2] for b in all_bboxes])
+        max_y = max([b[3] for b in all_bboxes])
+        bbox = [min_x, min_y, max_x, max_y]
 
-    all_polygons = [b.get('block_polygon_points', []) for b in blocks]
-
-    return {
-        "blocks": blocks,
-        "bbox": [min_x, min_y, max_x, max_y],
-        "polygons": all_polygons
-    }
+    return {"blocks": blocks, "bbox": bbox}
 
 def split_text_with_overlap(text: str, tokenizer, max_tokens: int, overlap: int) -> List[str]:
     """Split text into chunks with overlap using tokens."""
@@ -46,7 +46,7 @@ def split_text_with_overlap(text: str, tokenizer, max_tokens: int, overlap: int)
         chunks.append(chunk_text)
         if end == len(tokens):
             break
-        start += max_tokens - overlap  # move start by max_tokens - overlap
+        start += max_tokens - overlap
     return chunks
 
 # ---------------------------
@@ -60,51 +60,43 @@ def build_chunks(
     max_tokens: int = 500,
     min_tokens: int = 150,
     overlap_ratio: float = 0.2,
-    store_polygons: bool = True,
     dry_run: bool = False,
     output_dir: str = "./chunks"
-) -> List[Dict]:
+) -> Dict:
     """
-    Build per-page, per-chunk JSON ready for Ceph + embedding.
-    Returns list of chunk dicts.
+    Build per-page, per-document JSON chunk file ready for embeddings.
+    Simplified: no semantic metadata like doc_type.
     """
-
+    # HF repo
     tokenizer_map = {
         "e5": "intfloat/e5-base",
-        "m3": "BAAI/bge-m3-small"  # replace with your specific M3
+        "m3": "BAAI/bge-m3",
+        "qwen3": "Qwen/Qwen3-Embedding-0.6B"
     }
 
     tokenizer = AutoTokenizer.from_pretrained(tokenizer_map[tokenizer_name])
 
-    pages = {}
-    if "page_count" in ocr_json and ocr_json["page_count"]:
-        page_count = ocr_json["page_count"]
-    else:
-        page_count = 1
-
-    # Initialize chunks list
-    all_chunks = []
-
-    # Group blocks by page (here per-page)
+    # Group blocks by page
     page_blocks = {}
     for block in ocr_json.get("parsing_res_list", []):
-        page_idx = block.get("page_index", 1) or 1
+        page_idx = block.get("page_index") or 1
         page_blocks.setdefault(page_idx, []).append(block)
 
+    all_chunks = []
     for page_num, blocks in page_blocks.items():
-        # Sort blocks by order
+        # Sort safely by block_order
         blocks_sorted = sorted(
             blocks,
             key=lambda b: (b.get("block_order") is None, b.get("block_order") or 0)
         )
 
-        # Merge consecutive text blocks with paragraph_title
+        # Merge consecutive text blocks with paragraph_title or image
         logical_sections = []
         current_section = []
 
         for block in blocks_sorted:
             label = block.get("block_label")
-            if label in ["text", "paragraph_title"]:
+            if label in ["text", "paragraph_title", "image"]:
                 current_section.append(block)
             else:
                 if current_section:
@@ -115,11 +107,12 @@ def build_chunks(
 
         # Build chunks per section
         chunk_index = 1
+        overlap_tokens = int(max_tokens * overlap_ratio)
+
         for section_blocks in logical_sections:
             merged = merge_blocks(section_blocks)
-            section_text = " ".join([normalize_text(b["block_content"]) for b in section_blocks if b.get("block_content")])
+            section_text = " ".join([normalize_text(b.get("block_content","")) for b in section_blocks if b.get("block_content")])
             section_tokens = count_tokens(section_text, tokenizer)
-            overlap_tokens = int(max_tokens * overlap_ratio)
 
             if section_tokens <= max_tokens:
                 chunks_text = [section_text]
@@ -135,26 +128,27 @@ def build_chunks(
                     "chunk_index": chunk_index,
                     "text": chunk_text,
                     "token_count": count_tokens(chunk_text, tokenizer),
-                    "overlap_tokens": overlap_tokens,
-                    "block_ids": [b["block_id"] for b in section_blocks],
-                    "block_labels": [b["block_label"] for b in section_blocks],
                     "bbox": merged["bbox"],
-                    "polygons": merged["polygons"] if store_polygons else [],
-                    "page_width": ocr_json.get("width"),
-                    "page_height": ocr_json.get("height"),
+                    "block_ids": [b.get("block_id") for b in section_blocks],
                     "contains_image_ocr": any(b.get("block_label") == "image" for b in section_blocks)
                 }
 
                 if dry_run:
                     print(f"Chunk {chunk_id}: {chunk_data['token_count']} tokens")
-                else:
-                    out_file = Path(output_dir) / f"{chunk_id}.json"
-                    os.makedirs(output_dir, exist_ok=True)
-                    with open(out_file, "w", encoding="utf-8") as f:
-                        import json
-                        json.dump(chunk_data, f, ensure_ascii=False, indent=2)
 
                 all_chunks.append(chunk_data)
                 chunk_index += 1
 
-    return all_chunks
+    document_chunks = {
+        "document_id": document_id,
+        "chunk_count": len(all_chunks),
+        "chunks": all_chunks
+    }
+
+    if not dry_run:
+        os.makedirs(output_dir, exist_ok=True)
+        out_file = Path(output_dir) / f"{document_id}_chunks.json"
+        with open(out_file, "w", encoding="utf-8") as f:
+            json.dump(document_chunks, f, ensure_ascii=False, indent=2)
+
+    return document_chunks
