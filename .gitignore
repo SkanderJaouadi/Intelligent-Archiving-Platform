@@ -3,3 +3,5 @@ __pycache__
 
 chunk_service/chunks/
 chunk_service/data/
+
+ocr_output/

@@ -21,8 +21,6 @@ Unlike experimental setups, this service relies **exclusively on PaddleOCR‑VL*
 * Images: `.jpg`, `.jpeg`, `.png`, `.tif`, `.tiff`
 * Documents: `.pdf`
 
-The service automatically detects files when a folder is provided.
-
 ---
 
 ## ⚙️ Installation
@@ -66,6 +64,7 @@ PaddleOCRVL(
     use_doc_orientation_classify=True,
     use_doc_unwarping=True,
     use_layout_detection=True,
+    format_block_content=True,
 )
 ```
 
@@ -79,6 +78,9 @@ PaddleOCRVL(
 
 * **use_layout_detection**
   Detects document structure such as titles, paragraphs, tables, and other layout elements.
+
+* **format_block_content**
+  Cleans and normalizes extracted text blocks for better readability and downstream processing.
 
 These options significantly improve structured document understanding before text reconstruction.
 
@@ -152,28 +154,23 @@ ocr_output/
 poetry run python main.py --input path/to/file.pdf
 ```
 
-### Process a folder (batch mode)
-
-```bash
-poetry run python main.py --input path/to/folder
-```
-
 ### CLI Options
 
 | Option           | Description                              |
 | ---------------- | ---------------------------------------- |
-| `--input`        | Input file or directory (required)       |
+| `--input`        | Input file (required)                    |
 | `--output`       | Output directory (default: `ocr_output`) |
-| `--no-layout`    | Disable visualization images             |
-| `--merge-tables` | Merge tables across pages                |
+| `--layout`       | Enable visualization images              |
+| `--merge-layout` | Merge layout blocks                      |
 
 Example:
 
 ```bash
 poetry run python main.py \
-  --input ./documents \
+  --input ./document.pdf \
   --output ./results \
-  --merge-tables
+  --layout \
+  --merge-layout
 ```
 
 ---

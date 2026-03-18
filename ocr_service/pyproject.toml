@@ -6,11 +6,13 @@ authors = [
     {name = "Your Name",email = "you@example.com"}
 ]
 readme = "README.md"
-requires-python = ">=3.10,<4.0"
+requires-python = ">=3.10,<3.15"
 dependencies = [
     "paddleocr[doc-parser] (>=3.4.0,<4.0.0)",
     "paddlex[ocr] (>=3.4.2,<4.0.0)",
     "opencv-python (>=4.13.0.92,<5.0.0.0)",
+    "torch (>=2.10.0,<3.0.0)",
+    "python-dotenv (>=1.2.2,<2.0.0)",
 ]
 
 
