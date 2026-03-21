@@ -56,7 +56,6 @@ def split_text_with_overlap(text: str, tokenizer, max_tokens: int, overlap: int)
 def build_chunks(
     ocr_json: Dict,
     document_id: str,
-    tokenizer_name: str = "e5",
     max_tokens: int = 500,
     min_tokens: int = 150,
     overlap_ratio: float = 0.2,
@@ -65,16 +64,10 @@ def build_chunks(
 ) -> Dict:
     """
     Build per-page, per-document JSON chunk file ready for embeddings.
-    Simplified: no semantic metadata like doc_type.
+    Uses Qwen3 tokenizer for token counting.
     """
-    # HF repo
-    tokenizer_map = {
-        "e5": "intfloat/e5-base",
-        "m3": "BAAI/bge-m3",
-        "qwen3": "Qwen/Qwen3-Embedding-0.6B"
-    }
-
-    tokenizer = AutoTokenizer.from_pretrained(tokenizer_map[tokenizer_name])
+    # Use Qwen3 tokenizer for token counting
+    tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-Embedding-0.6B")
 
     # Group blocks by page
     page_blocks = {}

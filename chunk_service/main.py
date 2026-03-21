@@ -10,7 +10,6 @@ def main():
     parser.add_argument("--max-tokens", type=int, default=500, help="Max tokens per chunk")
     parser.add_argument("--min-tokens", type=int, default=150, help="Min tokens per chunk")
     parser.add_argument("--overlap", type=float, default=0.2, help="Overlap ratio (0-1)")
-    parser.add_argument("--tokenizer", default="e5", choices=["e5", "m3", "qwen3"], help="Tokenizer for token counting")
     parser.add_argument("--dry-run", action="store_true", help="Do not write output, only print stats")
 
     args = parser.parse_args()
@@ -24,7 +23,6 @@ def main():
     build_chunks(
         ocr_json=ocr_json,
         document_id=document_id,
-        tokenizer_name=args.tokenizer,
         max_tokens=args.max_tokens,
         min_tokens=args.min_tokens,
         overlap_ratio=args.overlap,
