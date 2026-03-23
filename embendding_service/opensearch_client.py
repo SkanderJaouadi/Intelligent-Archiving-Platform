@@ -1,0 +1,160 @@
+"""
+opensearch_client.py — OpenSearch integration
+==============================================
+Two functions used by embedder.py:
+
+    index_doc(docs)
+        Index a list of embedded documents one by one.
+        Called after index_chunks() finishes embedding.
+
+    hybrid_search(query_vector, query_text, top_k)
+        Send a hybrid query (BM25 + kNN) through the hybrid-pipeline.
+        Returns top-k hits ready for candidates_from_hits().
+
+Both functions read all settings from config/opensearch_config.py.
+"""
+
+from __future__ import annotations
+
+import sys
+from pathlib import Path
+from typing import Any
+
+import requests
+
+sys.path.insert(0, str(Path(__file__).parent))
+
+from config.config import (
+    INDEX_NAME,
+    KNN_TOP_K,
+    OPENSEARCH_URL,
+    PIPELINE_NAME,
+)
+
+_HEADERS = {"Content-Type": "application/json"}
+
+
+# ---------------------------------------------------------------------------
+# Function 1 — index_doc
+# ---------------------------------------------------------------------------
+
+def index_doc(docs: list[dict[str, Any]]) -> int:
+    """
+    Index a list of embedded documents into OpenSearch one by one.
+
+    Each document must have the shape produced by index_chunks():
+        {
+            "_id":       str,          ← becomes the OpenSearch document _id
+            "text":      str,          ← stored for BM25 + reranker retrieval
+            "embedding": list[float]   ← stored as knn_vector
+        }
+
+    chunk_id is stored both as the document _id AND inside _source
+    so it is always available when a hit is returned, regardless of
+    how _source filtering is configured on the search request.
+
+    Returns
+    -------
+    int — number of documents successfully indexed
+    """
+    if not docs:
+        return 0
+
+    indexed = 0
+    errors  = 0
+
+    for doc in docs:
+        chunk_id = doc["_id"]
+        body = {
+            "chunk_id":  chunk_id,       # stored in _source for explicit retrieval
+            "text":      doc["text"],
+            "embedding": doc["embedding"],
+        }
+
+        r = requests.put(
+            f"{OPENSEARCH_URL}/{INDEX_NAME}/_doc/{chunk_id}",
+            json=body,
+            headers=_HEADERS,
+            timeout=30,
+        )
+        if r.status_code in (200, 201):
+            indexed += 1
+        else:
+            errors += 1
+            print(f"[index_doc] ERROR chunk_id={chunk_id}  status={r.status_code}  {r.text[:200]}")
+
+    if errors:
+        print(f"[index_doc] indexed={indexed}  errors={errors}  total={len(docs)}")
+
+    return indexed
+
+
+# ---------------------------------------------------------------------------
+# Function 2 — hybrid_search
+# ---------------------------------------------------------------------------
+
+def hybrid_search(
+    query_vector: list[float],
+    query_text:   str,
+    top_k:        int = KNN_TOP_K,
+) -> list[dict[str, Any]]:
+    """
+    Run a hybrid BM25 + kNN search through the configured pipeline.
+
+    The pipeline (hybrid-pipeline) must already be created in OpenSearch
+    Dashboard with RRF combination before calling this function.
+
+    Returns
+    -------
+    List of OpenSearch hits:
+        [
+            {
+                "_id":    "chunk_id",           ← always present
+                "_score": 0.91,
+                "_source": {
+                    "chunk_id": "chunk_id",     ← also in _source explicitly
+                    "text":     "..."
+                }
+            },
+            ...
+        ]
+    Ready to pass directly to reranker.candidates_from_hits().
+    Use hit["_id"] or hit["_source"]["chunk_id"] to look up the original
+    chunk JSON for page, bbox, block_ids, document_id, etc.
+    """
+    r = requests.post(
+        f"{OPENSEARCH_URL}/{INDEX_NAME}/_search",
+        json={
+            "size": top_k,
+            "query": {
+                "hybrid": {
+                    "queries": [
+                        {
+                            "match": {
+                                "text": {"query": query_text}
+                            }
+                        },
+                        {
+                            "knn": {
+                                "embedding": {
+                                    "vector": query_vector,
+                                    "k": top_k,
+                                }
+                            }
+                        }
+                    ]
+                }
+            },
+            "_source": ["chunk_id", "text"],   # embedding excluded — not needed after indexing
+        },
+        params={"search_pipeline": PIPELINE_NAME},
+        headers=_HEADERS,
+        timeout=30,
+    )
+
+    if r.status_code != 200:
+        raise RuntimeError(
+            f"hybrid_search failed — status={r.status_code}  body={r.text[:300]}"
+        )
+
+    return r.json()["hits"]["hits"]

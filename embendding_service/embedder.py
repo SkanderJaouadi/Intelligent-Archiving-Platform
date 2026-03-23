@@ -2,10 +2,11 @@
 embedder.py — Qwen3-Embedding-0.6B embedding utilities
 
 OpenSearch stores per document:
-    { "_id": "chunk_id", "text": "...", "embedding": [...] }
+    { "_id": "chunk_id", "chunk_id": "chunk_id", "text": "...", "embedding": [...] }
 
+chunk_id is stored both as document _id and inside _source.
 When a search hit returns, use chunk_id to look up the original chunk JSON
-for page, bbox, block_ids, etc.
+for page, bbox, block_ids, document_id, etc.
 """
 
 from __future__ import annotations
@@ -18,6 +19,9 @@ import numpy as np
 import torch
 from torch import Tensor
 from transformers import AutoModel, AutoTokenizer
+
+from opensearch_client import hybrid_search, index_doc
+from config.config import KNN_TOP_K
 
 MODEL_NAME = "Qwen/Qwen3-Embedding-0.6B"
 
@@ -104,15 +108,75 @@ def load_chunks(json_file: str | Path) -> list[dict[str, Any]]:
     raise ValueError(f"Unsupported JSON structure in {path}")
 
 
-def index_chunks(json_file: str | Path, instruct: str | None = DEFAULT_INDEX_INSTRUCT) -> list[dict[str, Any]]:
-    chunks = load_chunks(json_file)
-    texts = [c["text"] for c in chunks]
+def index_chunks(
+    json_file: str | Path,
+    instruct:  str | None = DEFAULT_INDEX_INSTRUCT,
+    upload:    bool = True,
+) -> list[dict[str, Any]]:
+    """
+    Load chunks, embed them, and optionally index them into OpenSearch.
+
+    Parameters
+    ----------
+    json_file : path to chunk JSON file
+    instruct  : embedding instruct prefix (None for asymmetric indexing)
+    upload    : if True, sends docs to OpenSearch via index_doc().
+                Set to False for local tests (test.py) that use cosine
+                similarity directly without a running OpenSearch instance.
+
+    Returns
+    -------
+    List of dicts: [{ "_id": chunk_id, "text": ..., "embedding": [...] }]
+    """
+    chunks  = load_chunks(json_file)
+    texts   = [c["text"] for c in chunks]
     vectors = _encode(texts, instruct=instruct)
-    return [
+
+    docs = [
         {"_id": chunk["chunk_id"], "text": chunk["text"], "embedding": vec.tolist()}
         for chunk, vec in zip(chunks, vectors)
     ]
 
+    if upload:
+        index_doc(docs)
+
+    return docs
+
 
 def embed_query(query: str, instruct: str | None = DEFAULT_QUERY_INSTRUCT) -> np.ndarray:
+    """
+    Encode a query into a normalized embedding vector.
+    Returns np.ndarray — used directly in test.py for cosine similarity.
+    For production search, call search() instead.
+    """
     return _encode([query], instruct=instruct)[0]
+
+
+def search(
+    query:    str,
+    top_k:    int = KNN_TOP_K,
+    instruct: str | None = DEFAULT_QUERY_INSTRUCT,
+) -> list[dict]:
+    """
+    Production search — embed the query then run hybrid search in OpenSearch.
+
+    Returns
+    -------
+    List of OpenSearch hits ready for reranker.candidates_from_hits():
+        [
+            {
+                "_id":    "chunk_id",
+                "_score": 0.91,
+                "_source": { "chunk_id": "chunk_id", "text": "..." }
+            },
+            ...
+        ]
+    Use hit["_id"] or hit["_source"]["chunk_id"] to resolve the original
+    chunk JSON for page, bbox, block_ids, document_id, etc.
+    """
+    query_vector = embed_query(query, instruct=instruct)
+    return hybrid_search(
+        query_vector=query_vector.tolist(),
+        query_text=query,
+        top_k=top_k,
+    )
