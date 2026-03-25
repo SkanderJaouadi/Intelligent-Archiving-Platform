@@ -1,124 +1,168 @@
+"""
+main.py — CLI entry point for the OCR Service
+----------------------------------------------
+Loads the PaddleOCR-VL pipeline ONCE, then processes one or more files.
+All OCR logic lives in ocr.py — this file only handles argument parsing
+and user-facing output.
 
-import gc
-import time
+Usage examples
+--------------
+# Single file
+poetry run python main.py --input document.pdf
+
+# Single file with layout images
+poetry run python main.py --input scan.jpg --layout
+
+# Multiple files in one shot (pipeline loaded once)
+poetry run python main.py --input a.pdf b.png c.jpg
+
+# Full options
+poetry run python main.py \
+    --input ./docs/invoice.pdf \
+    --output ./results \
+    --layout \
+    --merge-tables \
+    --merge-layout
+"""
+
+import sys
+import logging
 import argparse
-import torch
 from pathlib import Path
-from paddleocr import PaddleOCRVL
+from dotenv import load_dotenv
 
-# ==========================================================
-# Supported Inputs
-# ==========================================================
+# Load .env BEFORE any paddle/ocr import (sets PADDLE_PDX_DISABLE_MODEL_SOURCE_CHECK etc.)
+load_dotenv()
 
-SUPPORTED_EXTENSIONS = {".jpg", ".jpeg", ".png", ".pdf", ".tif", ".tiff"}
+from ocr import OCRPipeline  # noqa: E402  (must come after load_dotenv)
 
-# ==========================================================
-# MEMORY CLEANUP
-# ==========================================================
+# ── Logging ────────────────────────────────────────────────────────────────────
+logging.basicConfig(
+    level=logging.INFO,
+    format="%(asctime)s [%(levelname)s] %(message)s",
+    datefmt="%H:%M:%S",
+)
+logger = logging.getLogger(__name__)
 
-def release_memory():
-    """Force GPU and CPU memory release to prevent fragmentation / OOM."""
-    gc.collect()
-    if torch.cuda.is_available():
-        torch.cuda.empty_cache()
-        torch.cuda.synchronize()
 
-# ==========================================================
-# MAIN OCR PIPELINE
-# ==========================================================
+# ==============================================================================
+# Argument Parser
+# ==============================================================================
 
-def run_ocr(input_path: str, output_root: str = "ocr_output",
-            draw_layout: bool = False, merge_tables: bool = False,
-            pipeline=None):
-    """
-    Runs PaddleOCR-VL on a single document with memory-efficient handling.
-    """
-    if pipeline is None:
-        raise ValueError("Pipeline must be provided")
-
-    input_path = Path(input_path)
-
-    if not input_path.exists():
-        raise FileNotFoundError(f"Input file not found: {input_path}")
-    if input_path.suffix.lower() not in SUPPORTED_EXTENSIONS:
-        raise ValueError(
-            f"Unsupported file type '{input_path.suffix}'. "
-            f"Supported: {', '.join(sorted(SUPPORTED_EXTENSIONS))}"
-        )
-
-    input_name = input_path.stem
-    output_dir = Path(output_root) / input_name
-    output_dir.mkdir(parents=True, exist_ok=True)
-
-    print(f"\n--- Processing: {input_name} ---")
-    start = time.time()
-
-    # 1. Predict
-    raw_results = pipeline.predict(str(input_path), return_cls=True)
-
-    # 2. Restructure pages 
-    structured_output = pipeline.restructure_pages(
-        raw_results,
-        merge_tables=merge_tables,
-        relevel_titles=True,
-        concatenate_pages=True,
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(
+        prog="ocr-service",
+        description="PaddleOCR-VL Document Processor — extracts structured text from images and PDFs.",
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        epilog="""
+examples:
+  poetry run python main.py --input scan.pdf
+  poetry run python main.py --input a.pdf b.png --output ./out --layout
+  poetry run python main.py --input invoice.jpg --merge-tables --merge-layout
+""",
     )
 
-    elapsed = time.time() - start
-    print(f"Inference time: {elapsed:.2f}s")
+    parser.add_argument(
+        "--input",
+        required=True,
+        nargs="+",
+        metavar="FILE",
+        help="One or more input files (images or PDFs). The pipeline is loaded once for all.",
+    )
+    parser.add_argument(
+        "--output",
+        default="ocr_output",
+        metavar="DIR",
+        help="Root output directory (default: ocr_output).",
+    )
+    parser.add_argument(
+        "--layout",
+        action="store_true",
+        help="Save layout visualisation images alongside JSON/Markdown.",
+    )
+    parser.add_argument(
+        "--merge-tables",
+        action="store_true",
+        help="Merge tables that span multiple pages.",
+    )
+    parser.add_argument(
+        "--merge-layout",
+        action="store_true",
+        help="Merge adjacent layout blocks for cleaner document structure.",
+    )
 
-    # 3. Save and release each result immediately
-    for res in structured_output:
-        res.save_to_json(save_path=str(output_dir))
-        res.save_to_markdown(save_path=str(output_dir))
-        if draw_layout:
-            res.save_to_img(save_path=str(output_dir))
-        del res  
+    return parser
 
-    # 4. Post-document memory cleanup
-    release_memory()
 
-    print(f"Done! Results saved to: {output_dir}")
-    return {"output_dir": str(output_dir), "processing_time": elapsed}
+# ==============================================================================
+# Main
+# ==============================================================================
 
-# ==========================================================
-# CLI ENTRY
-# ==========================================================
-
-def main():
-    parser = argparse.ArgumentParser(description="PaddleOCR-VL Document Processor")
-    parser.add_argument("--input",       required=True,        help="Path to a single input file (image or PDF)")
-    parser.add_argument("--output",      default="ocr_output", help="Output directory (default: ocr_output)")
-    parser.add_argument("--layout",      action="store_true",  help="Save layout visualization images (default: off)")
-    parser.add_argument("--merge-layout",action="store_true",help="Merge adjacent layout blocks for cleaner structure (default: off)")   
+def main() -> int:
+    """
+    Entry point. Returns exit code: 0 = success, 1 = partial failure, 2 = fatal.
+    """
+    parser = build_parser()
     args = parser.parse_args()
 
-    try:
-        # Initialize pipeline ONCE
-        pipeline = PaddleOCRVL(
-            use_doc_orientation_classify=True,
-            use_doc_unwarping=True,
-            use_layout_detection=True,
-            use_ocr_for_image_block=True,
-            format_block_content=True,   
-            merge_layout_blocks=args.merge_layout,   
-        )
+    input_files = [Path(p) for p in args.input]
 
-        run_ocr(
-            input_path=args.input,
+    # ── Pre-flight: validate all paths before loading the (heavy) model ────────
+    missing = [p for p in input_files if not p.exists()]
+    if missing:
+        for p in missing:
+            logger.error("File not found: %s", p)
+        return 2
+
+    # ── Load pipeline ONCE ─────────────────────────────────────────────────────
+    logger.info("Initializing pipeline …")
+    try:
+        pipeline = OCRPipeline(merge_layout_blocks=args.merge_layout)
+    except Exception as exc:
+        logger.error("Failed to initialize pipeline: %s", exc)
+        return 2
+
+    # ── Process all files ──────────────────────────────────────────────────────
+    if len(input_files) == 1:
+        results = [pipeline.process(
+            input_files[0],
             output_root=args.output,
             draw_layout=args.layout,
             merge_tables=args.merge_tables,
-            pipeline=pipeline,
+        )]
+        results[0]["input"] = str(input_files[0])
+    else:
+        results = pipeline.process_batch(
+            input_files,
+            output_root=args.output,
+            draw_layout=args.layout,
+            merge_tables=args.merge_tables,
         )
 
-        print("\nProcessing completed successfully!")
+    # ── Report ─────────────────────────────────────────────────────────────────
+    print("\n" + "=" * 60)
+    print(f"  Processed {len(results)} file(s)")
+    print("=" * 60)
 
-    except (FileNotFoundError, ValueError) as e:
-        print(f"\n[ERROR] {e}")
-    except Exception as e:
-        print(f"\n[UNEXPECTED ERROR] {e}")
-        raise
+    errors = 0
+    total_time = 0.0
+    for r in results:
+        if "error" in r:
+            errors += 1
+            print(f"  [ERROR] {r['input']}")
+            print(f"          Error: {r['error']}")
+        else:
+            total_time += r.get("processing_time", 0)
+            print(f"  [OK]    {r['input']}")
+            print(f"          Output : {r['output_dir']}")
+            print(f"          Time   : {r['processing_time']:.2f}s")
+
+    print("-" * 60)
+    print(f"  Total time : {total_time:.2f}s   |   Errors: {errors}/{len(results)}")
+    print("=" * 60 + "\n")
+
+    return 1 if errors else 0
+
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())

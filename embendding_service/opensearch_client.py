@@ -11,25 +11,39 @@ Two functions used by embedder.py:
         Send a hybrid query (BM25 + kNN) through the hybrid-pipeline.
         Returns top-k hits ready for candidates_from_hits().
 
-Both functions read all settings from config/opensearch_config.py.
+Both functions read all settings from config/config.py.
 """
 
 from __future__ import annotations
 
+import importlib.util
 import sys
 from pathlib import Path
 from typing import Any
 
 import requests
 
-sys.path.insert(0, str(Path(__file__).parent))
+# Ensure config/ is resolvable whether imported from its own dir or from app/
+_SERVICE_DIR = Path(__file__).parent
+_CONFIG_DIR  = _SERVICE_DIR / "config"
 
-from config.config import (
-    INDEX_NAME,
-    KNN_TOP_K,
-    OPENSEARCH_URL,
-    PIPELINE_NAME,
-)
+# Dynamically import config module to ensure we get embendding_service config
+# Load directly from config.py to avoid relative import issues
+_config_module_name = "__embedding_config__"
+if _config_module_name not in sys.modules:
+    _config_py_path = _CONFIG_DIR / "config.py"
+    _config_spec = importlib.util.spec_from_file_location(_config_module_name, _config_py_path)
+    _config_mod = importlib.util.module_from_spec(_config_spec)
+    _config_mod.__file__ = str(_config_py_path)
+    sys.modules[_config_module_name] = _config_mod
+    _config_spec.loader.exec_module(_config_mod)
+else:
+    _config_mod = sys.modules[_config_module_name]
+
+INDEX_NAME = _config_mod.INDEX_NAME
+KNN_TOP_K = _config_mod.KNN_TOP_K
+OPENSEARCH_URL = _config_mod.OPENSEARCH_URL
+PIPELINE_NAME = _config_mod.PIPELINE_NAME
 
 _HEADERS = {"Content-Type": "application/json"}
 
@@ -102,7 +116,7 @@ def hybrid_search(
     Run a hybrid BM25 + kNN search through the configured pipeline.
 
     The pipeline (hybrid-pipeline) must already be created in OpenSearch
-    Dashboard with RRF combination before calling this function.
+    Dashboard with arithmetic_mean combination before calling this function.
 
     Returns
     -------

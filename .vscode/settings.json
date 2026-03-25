@@ -1,0 +1,7 @@
+{
+    "python.analysis.extraPaths": [
+        "./storage_service",
+        "./chunk_service",
+        "./embendding_service"
+    ]
+}

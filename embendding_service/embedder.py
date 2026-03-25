@@ -11,9 +11,33 @@ for page, bbox, block_ids, document_id, etc.
 
 from __future__ import annotations
 
+import importlib.util
 import json
+import sys
 from pathlib import Path
 from typing import Any
+
+# Ensure opensearch_client resolves correctly
+_SERVICE_DIR = Path(__file__).parent
+_CONFIG_DIR  = _SERVICE_DIR / "config"
+if str(_CONFIG_DIR) not in sys.path:
+    sys.path.insert(0, str(_CONFIG_DIR))
+if str(_SERVICE_DIR) not in sys.path:
+    sys.path.insert(0, str(_SERVICE_DIR))
+
+# Import KNN_TOP_K from config (embedder's own config, not storage_service)
+# Add config dir first so 'from config import' finds the right module
+_config_module_name = "__embedding_config__"
+if _config_module_name not in sys.modules:
+    # Load both config.py and the package __init__.py
+    _config_py_path = _CONFIG_DIR / "config.py"
+    _config_spec = importlib.util.spec_from_file_location(_config_module_name, _config_py_path)
+    _config_mod = importlib.util.module_from_spec(_config_spec)
+    _config_mod.__file__ = str(_config_py_path)
+    sys.modules[_config_module_name] = _config_mod
+    _config_spec.loader.exec_module(_config_mod)
+    
+KNN_TOP_K = sys.modules[_config_module_name].KNN_TOP_K
 
 import numpy as np
 import torch
@@ -21,7 +45,6 @@ from torch import Tensor
 from transformers import AutoModel, AutoTokenizer
 
 from opensearch_client import hybrid_search, index_doc
-from config.config import KNN_TOP_K
 
 MODEL_NAME = "Qwen/Qwen3-Embedding-0.6B"
 
