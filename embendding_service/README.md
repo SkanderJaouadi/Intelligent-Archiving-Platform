@@ -278,9 +278,67 @@ Only `chunk_id` is stored in results.
 
 ---
 
-## 🔎 OpenSearch Integration (Placeholder)
+## 🔎 OpenSearch Integration
 
-*(To be implemented)*
+### Setup: Initialize Hybrid Pipeline
+
+Before running queries through the system, you must **create the `hybrid-pipeline` in OpenSearch**.
+
+This pipeline combines BM25 (full-text search) and kNN (vector search) results using arithmetic mean scoring.
+
+#### 1️⃣ Run Setup Script (First Time Only)
+
+```bash
+poetry run python setup_pipeline.py
+```
+
+This script will:
+- Check if OpenSearch is running at the URL in `config/.env`
+- Create the `hybrid-pipeline` with arithmetic mean combination
+- Report success or any errors
+
+**Output:**
+```
+OpenSearch Hybrid Pipeline Setup
+==============================================================================
+OpenSearch URL: http://localhost:9200
+
+✓ OpenSearch is reachable
+Pipeline 'hybrid-pipeline' not found
+
+Creating pipeline at: http://localhost:9200/_search/pipeline/hybrid-pipeline
+Pipeline body: {...}
+Status: 201
+✓ Pipeline created successfully!
+
+Setup complete!
+```
+
+#### 2️⃣ Configuration
+
+The pipeline name is defined in `config/config.py`:
+
+```python
+PIPELINE_NAME = "hybrid-pipeline"
+```
+
+If you change the pipeline name, update both:
+1. `config/config.py`
+2. Rerun `setup_pipeline.py`
+
+#### 3️⃣ Troubleshooting
+
+**Error: "Cannot reach OpenSearch"**
+- Ensure OpenSearch is running: `docker-compose up` (or your startup method)
+- Check `config/.env` has correct `OPENSEARCH_HOST` and `OPENSEARCH_PORT`
+
+**Error: "Pipeline hybrid-pipeline is not defined" (HTTP 400)**
+- Run `poetry run python setup_pipeline.py` again
+- Check OpenSearch Dashboard → Search Pipeline Management
+
+**Pipeline already exists (HTTP 409)**
+- This is OK — the pipeline is already configured
+- You can change OpenSearch configuration in OpenSearch Dashboard if needed
 
 ---
 

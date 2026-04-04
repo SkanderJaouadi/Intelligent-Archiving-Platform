@@ -47,6 +47,111 @@ PIPELINE_NAME = _config_mod.PIPELINE_NAME
 
 _HEADERS = {"Content-Type": "application/json"}
 
+# Embedding dimension for Qwen3-Embedding-0.6B
+EMBEDDING_DIM = 1024
+
+
+# ---------------------------------------------------------------------------
+# Index Initialization — ensure index exists with proper knn_vector mapping
+# ---------------------------------------------------------------------------
+
+def _ensure_index_exists() -> None:
+    """
+    Create the OpenSearch index if it doesn't exist, with proper mapping
+    that defines 'embedding' as a knn_vector field for hybrid search.
+    
+    If the index exists but has an incorrect mapping (e.g., 'embedding' is not
+    knn_vector type), it will be deleted and recreated with the correct mapping.
+    
+    This is called once at module import time to ensure the index is ready
+    for documents and hybrid searches.
+    """
+    index_url = f"{OPENSEARCH_URL}/{INDEX_NAME}"
+    
+    try:
+        # Check if index exists
+        r = requests.head(index_url, headers=_HEADERS, timeout=10)
+        if r.status_code == 200:
+            # Index exists — check if mapping is correct
+            try:
+                r_mapping = requests.get(
+                    f"{index_url}/_mapping",
+                    headers=_HEADERS,
+                    timeout=10,
+                )
+                if r_mapping.status_code == 200:
+                    mappings = r_mapping.json()
+                    # Check if embedding field is knn_vector type
+                    embedding_type = mappings.get(INDEX_NAME, {}).get("mappings", {}).get("properties", {}).get("embedding", {}).get("type")
+                    if embedding_type == "knn_vector":
+                        return  # Mapping is correct, index is ready
+                    else:
+                        # Mapping is wrong, delete and recreate
+                        print(f"[_ensure_index_exists] Detected incorrect embedding field type: {embedding_type}")
+                        print(f"[_ensure_index_exists] Deleting index {INDEX_NAME} and recreating with correct mapping...")
+                        r_delete = requests.delete(index_url, headers=_HEADERS, timeout=10)
+                        if r_delete.status_code not in (200, 404):
+                            print(f"[_ensure_index_exists] WARNING: Failed to delete index — status={r_delete.status_code}")
+                            return
+            except Exception as e:
+                print(f"[_ensure_index_exists] WARNING: Could not check mapping — {e}")
+                return
+    except Exception:
+        pass  # Assume it doesn't exist, try to create it
+    
+    # Create index with proper mapping for knn_vector
+    mapping = {
+        "settings": {
+            "index": {
+                "number_of_shards": 1,
+                "number_of_replicas": 0,
+                "knn": True,  # Enable KNN on this index
+            }
+        },
+        "mappings": {
+            "properties": {
+                "chunk_id": {
+                    "type": "keyword"
+                },
+                "text": {
+                    "type": "text"
+                },
+                "embedding": {
+                    "type": "knn_vector",
+                    "dimension": EMBEDDING_DIM,
+                    "method": {
+                        "name": "hnsw",
+                        "space_type": "cosinesimil",
+                        "engine": "nmslib",
+                        "parameters": {
+                            "ef_construction": 512,
+                            "m": 16,
+                        }
+                    }
+                }
+            }
+        }
+    }
+    
+    try:
+        r = requests.put(
+            index_url,
+            json=mapping,
+            headers=_HEADERS,
+            timeout=30,
+        )
+        if r.status_code not in (200, 201):
+            print(f"[_ensure_index_exists] WARNING: Failed to create index — status={r.status_code}")
+            print(f"  {r.text[:300]}")
+        else:
+            print(f"[_ensure_index_exists] Successfully created index {INDEX_NAME} with knn_vector mapping")
+    except Exception as e:
+        print(f"[_ensure_index_exists] WARNING: Could not ensure index exists — {e}")
+
+
+# Call at module import time
+_ensure_index_exists()
+
 
 # ---------------------------------------------------------------------------
 # Function 1 — index_doc

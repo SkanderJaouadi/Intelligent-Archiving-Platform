@@ -2,10 +2,53 @@
 
 import os
 import re
+import html as html_module
 import json
 from typing import List, Dict
 from pathlib import Path
 from transformers import AutoTokenizer
+
+# ---------------------------
+# Text Cleaning
+# ---------------------------
+
+def clean_block_content(content: str, label: str = "") -> str:
+    """
+    Strip all HTML tags, markdown image syntax, heading markers, and
+    HTML entities from a block's content so only plain readable text
+    remains.  This prevents <div>, <img>, and markdown code from
+    entering the chunk corpus.
+
+    Steps
+    -----
+    1. Remove HTML tags  (<div …>, <img …>, </div>, etc.)
+    2. Remove markdown image syntax  ![alt](src)
+    3. Strip leading markdown heading markers  (# ## ###)
+    4. Unescape HTML entities  (&amp; → & etc.)
+    5. Drop blank lines and strip each line
+    """
+    if not content:
+        return ""
+
+    # 1. Remove all HTML tags
+    text = re.sub(r"<[^>]+>", " ", content)
+
+    # 2. Remove markdown image syntax  ![alt](url)
+    text = re.sub(r"!\[.*?\]\(.*?\)", " ", text)
+
+    # 3. Strip leading markdown heading markers (#, ##, ###, …)
+    text = re.sub(r"^#+\s*", "", text, flags=re.MULTILINE)
+
+    # 4. Unescape HTML entities
+    text = html_module.unescape(text)
+
+    # 5. Collapse whitespace — keep meaningful line breaks
+    lines = [ln.strip() for ln in text.splitlines()]
+    lines = [ln for ln in lines if ln]           # drop blank lines
+    text  = "\n".join(lines)
+
+    return text.strip()
+
 
 # ---------------------------
 # Helper functions
@@ -65,6 +108,10 @@ def build_chunks(
     """
     Build per-page, per-document JSON chunk file ready for embeddings.
     Uses Qwen3 tokenizer for token counting.
+
+    All block content is cleaned of HTML tags, markdown image syntax,
+    and heading markers before being chunked — only plain text enters
+    the corpus.
     """
     # Use Qwen3 tokenizer for token counting
     tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-Embedding-0.6B")
@@ -89,7 +136,7 @@ def build_chunks(
 
         for block in blocks_sorted:
             label = block.get("block_label")
-            if label in ["text", "paragraph_title", "image"]:
+            if label in ["text", "paragraph_title", "image", "doc_title", "ocr"]:
                 current_section.append(block)
             else:
                 if current_section:
@@ -104,30 +151,47 @@ def build_chunks(
 
         for section_blocks in logical_sections:
             merged = merge_blocks(section_blocks)
-            section_text = " ".join([normalize_text(b.get("block_content","")) for b in section_blocks if b.get("block_content")])
+
+            # ── Clean content before joining ──────────────────────────
+            texts = []
+            for b in section_blocks:
+                raw = b.get("block_content", "")
+                label = b.get("block_label", "")
+                cleaned = clean_block_content(raw, label)
+                if cleaned:
+                    texts.append(cleaned)
+
+            section_text   = " ".join(texts)
+            section_text   = normalize_text(section_text)
+
+            if not section_text:
+                continue  # skip entirely empty sections after cleaning
+
             section_tokens = count_tokens(section_text, tokenizer)
 
             if section_tokens <= max_tokens:
                 chunks_text = [section_text]
             else:
-                chunks_text = split_text_with_overlap(section_text, tokenizer, max_tokens, overlap_tokens)
+                chunks_text = split_text_with_overlap(
+                    section_text, tokenizer, max_tokens, overlap_tokens
+                )
 
             for chunk_text in chunks_text:
                 chunk_id = f"{document_id}_p{page_num}_c{chunk_index}"
                 chunk_data = {
-                    "chunk_id": chunk_id,
-                    "document_id": document_id,
-                    "page": page_num,
-                    "chunk_index": chunk_index,
-                    "text": chunk_text,
-                    "token_count": count_tokens(chunk_text, tokenizer),
-                    "bbox": merged["bbox"],
-                    "block_ids": [b.get("block_id") for b in section_blocks],
-                    "contains_image_ocr": any(b.get("block_label") == "image" for b in section_blocks)
+                    "chunk_id":           chunk_id,
+                    "document_id":        document_id,
+                    "page":               page_num,
+                    "chunk_index":        chunk_index,
+                    "text":               chunk_text,
+                    "token_count":        count_tokens(chunk_text, tokenizer),
+                    "bbox":               merged["bbox"],
+                    "block_ids":          [b.get("block_id") for b in section_blocks],
+                    "contains_image_ocr": any(b.get("block_label") == "image" for b in section_blocks),
                 }
 
                 if dry_run:
-                    print(f"Chunk {chunk_id}: {chunk_data['token_count']} tokens")
+                    print(f"Chunk {chunk_id}: {chunk_data['token_count']} tokens | {chunk_text[:60]!r}")
 
                 all_chunks.append(chunk_data)
                 chunk_index += 1
@@ -135,7 +199,7 @@ def build_chunks(
     document_chunks = {
         "document_id": document_id,
         "chunk_count": len(all_chunks),
-        "chunks": all_chunks
+        "chunks":      all_chunks,
     }
 
     if not dry_run:

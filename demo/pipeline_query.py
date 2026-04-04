@@ -6,7 +6,17 @@ Orchestrates the retrieval flow:
   2. Hybrid search in OpenSearch — BM25 + kNN
   3. Rerank top-K candidates
   4. Return top-N results with chunk metadata (document_id, page, bbox, text)
-  5. Fetch original document bytes from Ceph (storage_service)
+  5. Fetch original document bytes from Ceph bucket 'docs'
+
+Chunk metadata traceback
+-------------------------
+When resolving chunk metadata (page, bbox, block_ids) for a hit:
+  1. Try Ceph bucket 'chunks'  (authoritative, always up-to-date)
+  2. Fall back to local  app/chunk_tmp/{doc_id}_chunks.json  (dev / offline)
+
+Side-effect:
+  After embedding the query the raw vector is recorded in embedding_viz.py
+  so the visualization page can show it in the 3D embedding space.
 """
 
 from __future__ import annotations
@@ -27,9 +37,9 @@ logger = logging.getLogger(__name__)
 _APP_DIR      = Path(__file__).parent.resolve()
 _PROJECT_ROOT = _APP_DIR.parent.resolve()
 
-_STORAGE_DIR  = _PROJECT_ROOT / "storage_service"
-_EMBED_DIR    = _PROJECT_ROOT / "embendding_service"
-_CHUNK_DIR_P  = _APP_DIR / "chunk_tmp"   # written by pipeline_index.py
+_STORAGE_DIR = _PROJECT_ROOT / "storage_service"
+_EMBED_DIR   = _PROJECT_ROOT / "embendding_service"
+_CHUNK_DIR_P = _APP_DIR / "chunk_tmp"
 
 for _p in [str(_STORAGE_DIR), str(_EMBED_DIR)]:
     if _p not in sys.path:
@@ -39,27 +49,28 @@ for _p in [str(_STORAGE_DIR), str(_EMBED_DIR)]:
 # Direct imports
 # ---------------------------------------------------------------------------
 
-from object import get_file_stream                    # storage_service
-from embedder import search as embed_search           # embendding_service
-from reranker import rerank, candidates_from_hits     # embendding_service
+from object import get_file_stream                # storage_service
+from embedder import search as embed_search       # embendding_service
+from reranker import rerank, candidates_from_hits # embendding_service
 
 # ---------------------------------------------------------------------------
 # Constants
 # ---------------------------------------------------------------------------
 
-BUCKET_NAME   = "docs"
+BUCKET_DOCS   = "docs"
+BUCKET_CHUNKS = "chunks"
 DEFAULT_TOP_K = 50
 DEFAULT_TOP_N = 5
 
 
 # ===========================================================================
-# Steps 1–4 — Query  →  Embed  →  Search  →  Rerank  →  Results
+# Steps 1–4 — Query → Embed → Search → Rerank → Results
 # ===========================================================================
 
 def run_query(
-    query:  str,
-    top_k:  int = DEFAULT_TOP_K,
-    top_n:  int = DEFAULT_TOP_N,
+    query: str,
+    top_k: int = DEFAULT_TOP_K,
+    top_n: int = DEFAULT_TOP_N,
 ) -> list[dict[str, Any]]:
     """
     Run the full retrieval pipeline for a user query.
@@ -79,7 +90,14 @@ def run_query(
     if not query.strip():
         return []
 
-    logger.info("Hybrid search for: %r", query[:80])
+    # Side-effect: record query embedding for 3D visualization
+    try:
+        from embedding_viz import record_query_embedding  # noqa: PLC0415
+        record_query_embedding(query)
+    except Exception as exc:
+        logger.debug("viz record_query_embedding skipped: %s", exc)
+
+    logger.info("Hybrid search: %r", query[:80])
     hits = embed_search(query=query, top_k=top_k)
 
     if not hits:
@@ -105,18 +123,17 @@ def run_query(
 
 
 # ===========================================================================
-# Step 5 — Fetch original document bytes from Ceph
+# Step 5 — Fetch original document bytes from Ceph 'docs'
 # ===========================================================================
 
 def fetch_document(document_id: str) -> tuple[BytesIO | None, str]:
     """
-    Retrieve the original file bytes from Ceph for a given document_id.
-
-    Returns (stream, object_name). stream is None if not found.
+    Retrieve original file bytes from Ceph bucket 'docs'.
+    Returns (stream, object_name).  stream is None if not found.
     """
     for ext in [".pdf", ".jpg", ".jpeg", ".png", ".tif", ".tiff"]:
         object_name = f"{document_id}{ext}"
-        stream = get_file_stream(BUCKET_NAME, object_name)
+        stream = get_file_stream(BUCKET_DOCS, object_name)
         if stream is not None:
             logger.info("Found document in Ceph: %s", object_name)
             return stream, object_name
@@ -130,30 +147,60 @@ def fetch_document(document_id: str) -> tuple[BytesIO | None, str]:
 # ===========================================================================
 
 def _resolve_chunk_meta(chunk_id: str) -> dict:
-    """Look up page, bbox, etc. from the chunk JSON written during indexation."""
-    doc_id     = _doc_id_from_chunk_id(chunk_id)
-    chunk_file = _CHUNK_DIR_P / f"{doc_id}_chunks.json"
+    """
+    Resolve page, bbox, etc. for a chunk_id.
 
-    if not chunk_file.exists():
-        return {}
+    Priority
+    --------
+    1. Ceph bucket 'chunks'                  — authoritative
+    2. Local  app/chunk_tmp/{doc_id}.json    — dev / offline fallback
+    """
+    doc_id = _doc_id_from_chunk_id(chunk_id)
 
-    try:
-        with chunk_file.open("r", encoding="utf-8") as f:
-            data = json.load(f)
-        for chunk in data.get("chunks", []):
+    # 1. Try Ceph first
+    ceph_chunks = _load_chunks_from_ceph(doc_id)
+    if ceph_chunks is not None:
+        for chunk in ceph_chunks:
             if chunk.get("chunk_id") == chunk_id:
                 return chunk
-    except Exception as exc:
-        logger.warning("Could not read chunk file %s: %s", chunk_file, exc)
+
+    # 2. Fall back to local file
+    chunk_file = _CHUNK_DIR_P / f"{doc_id}_chunks.json"
+    if chunk_file.exists():
+        try:
+            with chunk_file.open("r", encoding="utf-8") as f:
+                data = json.load(f)
+            for chunk in data.get("chunks", []):
+                if chunk.get("chunk_id") == chunk_id:
+                    return chunk
+        except Exception as exc:
+            logger.warning("Local chunk read error %s: %s", chunk_file, exc)
 
     return {}
+
+
+def _load_chunks_from_ceph(doc_id: str) -> list[dict] | None:
+    """
+    Download chunk JSON from Ceph bucket 'chunks'.
+    Returns chunk list, or None on any failure.
+    """
+    object_name = f"{doc_id}_chunks.json"
+    try:
+        stream = get_file_stream(BUCKET_CHUNKS, object_name)
+        if stream is None:
+            return None
+        data = json.load(stream)
+        return data.get("chunks", []) if isinstance(data, dict) else data
+    except Exception as exc:
+        logger.debug("Ceph chunk load failed for %s: %s", object_name, exc)
+        return None
 
 
 def _doc_id_from_chunk_id(chunk_id: str) -> str:
     """
     Derive document_id from chunk_id.
     Format: <document_id>_p<page>_c<index>
-    Example: 'invoice_abc12345_p2_c3'  →  'invoice_abc12345'
+    Example: 'invoice_abc12345_p2_c3' → 'invoice_abc12345'
     """
     parts = chunk_id.rsplit("_p", 1)
     return parts[0] if len(parts) == 2 else chunk_id
