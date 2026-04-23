@@ -1,7 +1,7 @@
 @import "primeicons/primeicons.css";
 
 :root {
-  color-scheme: light;
+  color-scheme: dark;
   font-family: "Segoe UI Variable Text", "Aptos", "Segoe UI", sans-serif;
   --st2i-blue-strong: #0057a8;
   --st2i-blue: #0f5fbf;
@@ -61,4 +61,12 @@ textarea {
 
 a {
   color: inherit;
+  text-decoration: underline;
+}
+
+a:hover,
+a:focus {
+  text-decoration: underline;
+  outline: 2px solid rgba(15, 95, 191, 0.6);
+  outline-offset: 2px;
 }

@@ -5,6 +5,9 @@ import com.example.scannerfeature.backend.dto.StoredDocumentSummary;
 import com.example.scannerfeature.backend.dto.StorageResult;
 import com.example.scannerfeature.backend.dto.UploadResponse;
 import com.example.scannerfeature.backend.service.DocumentStorageService;
+import com.example.scannerfeature.backend.exception.InvalidUploadException;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -39,7 +42,7 @@ public class DocumentController {
 
     @GetMapping("/recent")
     public ResponseEntity<List<StoredDocumentSummary>> listRecentDocuments(
-            @RequestParam(value = "limit", defaultValue = "8") int limit) {
+            @RequestParam(value = "limit", defaultValue = "8") @Min(1) @Max(100) int limit) {
         return ResponseEntity.ok(documentStorageService.listRecentDocuments(limit));
     }
 
@@ -49,6 +52,10 @@ public class DocumentController {
             @RequestParam("originalFileName") @NotBlank String originalFileName,
             @RequestParam(value = "contentType", required = false) String contentType,
             @RequestParam Map<String, String> requestParams) {
+
+        if (file.isEmpty()) {
+            throw new InvalidUploadException("Uploaded file is empty.");
+        }
 
         Map<String, String> metadata = new HashMap<>(requestParams);
         metadata.remove("originalFileName");
@@ -62,6 +69,7 @@ public class DocumentController {
                 result.fileSize(),
                 result.storedAt(),
                 metadata.get("scannerId"),
-                metadata.get("provider")));
+                metadata.get("provider"),
+                null));
     }
 }

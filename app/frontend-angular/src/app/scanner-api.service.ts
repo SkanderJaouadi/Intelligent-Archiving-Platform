@@ -90,6 +90,10 @@ export class ScannerApiService {
       );
   }
 
+  cancelScan(scannerId: string): Observable<void> {
+    return this.http.post<void>(`${this.baseUrl}/scan/cancel`, { scannerId });
+  }
+
   private extractFileName(headers: HttpHeaders): string | null {
     const customHeader = headers.get('X-Scan-File-Name');
     if (customHeader) {
@@ -106,7 +110,7 @@ export class ScannerApiService {
       return decodeURIComponent(utf8Match[1]);
     }
 
-    const plainMatch = /filename="?([^"]+)"?/i.exec(contentDisposition);
+    const plainMatch = /filename="?([^";,\s]+)"?/i.exec(contentDisposition);
     return plainMatch?.[1] ?? null;
   }
 

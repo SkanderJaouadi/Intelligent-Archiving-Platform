@@ -5,6 +5,7 @@ chunk_service/chunks/
 chunk_service/data/
 ocr_output/
 test/
+**/target/
 
 chunk_tmp
 ocr_tmp

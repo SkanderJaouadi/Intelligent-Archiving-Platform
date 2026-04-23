@@ -9,6 +9,6 @@ spring:
 
 app:
   storage:
-    scan-folder: C:/app/scanned-documents
+    scan-folder: ${APP_SCAN_FOLDER:~/scanned-documents}
   cors:
-    allowed-origins: http://localhost:4200,http://127.0.0.1:4200
+    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}

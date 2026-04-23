@@ -37,7 +37,7 @@ describe('ScannerApiService', () => {
       runtimeVersion: '8.0.25'
     };
 
-    let actual = expected;
+    let actual: any = undefined;
 
     service.getHealth().subscribe((response) => {
       actual = response;
@@ -66,7 +66,7 @@ describe('ScannerApiService', () => {
       ]
     };
 
-    let actual = expected;
+    let actual: any = undefined;
 
     service.getProviderDiagnostics().subscribe((response) => {
       actual = response;

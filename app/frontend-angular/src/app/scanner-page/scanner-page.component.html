@@ -92,7 +92,7 @@
             [fluid]="true"
           ></p-select>
           <small class="hint-text">
-            L'apercu utilise {{ previewDpi }} PPP en {{ previewOutputLabel.toLowerCase() }} avec un profil leger. Le scan final suit les valeurs supportees par le scanner.
+            L'apercu utilise {{ previewDpi }} PPP en {{ (previewOutputLabel || '').toLowerCase() }} avec un profil leger. Le scan final suit les valeurs supportees par le scanner.
           </small>
         </div>
 
@@ -103,7 +103,7 @@
                 inputId="cleanupToggle"
                 [(ngModel)]="enableDocumentCleanup"
                 [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
+                [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
               ></p-checkbox>
               <label for="cleanupToggle">Ameliorer le document</label>
             </div>
@@ -116,7 +116,7 @@
                 inputId="rotateToggle"
                 [(ngModel)]="enableAutoRotate"
                 [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
+                [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
               ></p-checkbox>
               <label for="rotateToggle">Corriger l orientation</label>
             </div>
@@ -129,7 +129,7 @@
                 inputId="blankToggle"
                 [(ngModel)]="skipBlankPages"
                 [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
+                [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
               ></p-checkbox>
               <label for="blankToggle">Ignorer les pages blanches</label>
             </div>
@@ -143,7 +143,7 @@
                   inputId="duplexToggle"
                   [(ngModel)]="enableDuplex"
                   [binary]="true"
-                  [disabled]="loadingCapabilities || scanning || saving"
+                  [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
                 ></p-checkbox>
                 <label for="duplexToggle">Utiliser le recto verso</label>
               </div>
@@ -335,9 +335,9 @@
           <div class="preview-frame image-frame">
             <a
               class="image-preview-link"
-              [href]="fullResolutionUrl || previewUrl || '#'"
-              target="_blank"
-              rel="noopener noreferrer"
+              [attr.href]="fullResolutionUrl || previewUrl || null"
+              [attr.target]="(fullResolutionUrl || previewUrl) ? '_blank' : null"
+              [attr.rel]="(fullResolutionUrl || previewUrl) ? 'noopener noreferrer' : null"
               [attr.aria-label]="scanResult?.fileName || 'Ouvrir le document numerise'"
             >
               <img
@@ -354,9 +354,9 @@
             <p>Ouvrez le PDF dans un nouvel onglet, puis enregistrez-le sur le serveur.</p>
             <a
               pButton
-              [href]="fullResolutionUrl || previewUrl || '#'"
-              target="_blank"
-              rel="noopener noreferrer"
+              [attr.href]="fullResolutionUrl || previewUrl || null"
+              [attr.target]="(fullResolutionUrl || previewUrl) ? '_blank' : null"
+              [attr.rel]="(fullResolutionUrl || previewUrl) ? 'noopener noreferrer' : null"
               label="Ouvrir le PDF"
               icon="pi pi-external-link"
               severity="contrast"
@@ -384,9 +384,9 @@
             @if (isImagePreview()) {
               <a
                 class="preview-open-link"
-                [href]="fullResolutionUrl || previewUrl || '#'"
-                target="_blank"
-                rel="noopener noreferrer"
+                [attr.href]="fullResolutionUrl || previewUrl || null"
+                [attr.target]="(fullResolutionUrl || previewUrl) ? '_blank' : null"
+                [attr.rel]="(fullResolutionUrl || previewUrl) ? 'noopener noreferrer' : null"
               >
                 Ouvrir en pleine resolution
               </a>
