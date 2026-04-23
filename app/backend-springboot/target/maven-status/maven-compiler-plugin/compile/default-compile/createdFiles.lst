@@ -1,0 +1,13 @@
+com\example\scannerfeature\backend\dto\BackendHealthResponse.class
+com\example\scannerfeature\backend\dto\StoredDocumentSummary.class
+com\example\scannerfeature\backend\dto\UploadResponse.class
+com\example\scannerfeature\backend\dto\ApiErrorResponse.class
+com\example\scannerfeature\backend\exception\StorageException.class
+com\example\scannerfeature\backend\config\WebConfig.class
+com\example\scannerfeature\backend\controller\DocumentController.class
+com\example\scannerfeature\backend\exception\InvalidUploadException.class
+com\example\scannerfeature\backend\config\StorageProperties.class
+com\example\scannerfeature\backend\web\GlobalExceptionHandler.class
+com\example\scannerfeature\backend\ScannerFeatureBackendApplication.class
+com\example\scannerfeature\backend\dto\StorageResult.class
+com\example\scannerfeature\backend\service\DocumentStorageService.class

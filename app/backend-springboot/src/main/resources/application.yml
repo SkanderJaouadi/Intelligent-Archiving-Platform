@@ -1,0 +1,14 @@
+server:
+  port: 8080
+
+spring:
+  servlet:
+    multipart:
+      max-file-size: 25MB
+      max-request-size: 25MB
+
+app:
+  storage:
+    scan-folder: C:/app/scanned-documents
+  cors:
+    allowed-origins: http://localhost:4200,http://127.0.0.1:4200
