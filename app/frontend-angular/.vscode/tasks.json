@@ -33,7 +33,7 @@
             "regexp": "(.*?)"
           },
           "endsPattern": {
-            "regexp": "TOTAL:.*SUCCESS"
+            "regexp": "bundle generation complete"
           }
         }
       }

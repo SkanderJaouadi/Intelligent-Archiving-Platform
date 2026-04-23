@@ -5,8 +5,6 @@ import com.example.scannerfeature.backend.exception.InvalidUploadException;
 import com.example.scannerfeature.backend.exception.StorageException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.ConstraintViolationException;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -20,8 +18,6 @@ import java.time.OffsetDateTime;
 
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-
-    private static final Logger LOGGER = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(InvalidUploadException.class)
     public ResponseEntity<ApiErrorResponse> handleInvalidUpload(
@@ -47,14 +43,12 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiErrorResponse> handleStorageException(
             StorageException exception,
             HttpServletRequest request) {
-        LOGGER.error("Storage failure while handling request {}", request.getRequestURI(), exception);
-        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "An internal storage error occurred.", request);
+        return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, exception.getMessage(), request);
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ApiErrorResponse> handleUnexpectedException(
             Exception exception,
-        LOGGER.error("Unexpected server error while handling request {}", request.getRequestURI(), exception);
             HttpServletRequest request) {
         return buildResponse(HttpStatus.INTERNAL_SERVER_ERROR, "Unexpected server error.", request);
     }

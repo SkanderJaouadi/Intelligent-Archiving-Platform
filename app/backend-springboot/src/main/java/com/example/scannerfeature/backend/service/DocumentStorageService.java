@@ -37,7 +37,6 @@ public class DocumentStorageService {
     private static final Logger LOGGER = LoggerFactory.getLogger(DocumentStorageService.class);
     private static final Pattern INVALID_CHARS = Pattern.compile("[^a-zA-Z0-9._-]");
     private static final DateTimeFormatter TIMESTAMP_FORMATTER = DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss");
-    private static final int MAX_RETRIES = 50;
     private static final Set<String> ALLOWED_CONTENT_TYPES = Set.of("image/png", "image/jpeg", "application/pdf");
 
     private final StorageProperties storageProperties;
@@ -59,7 +58,7 @@ public class DocumentStorageService {
         String extension = determineExtension(validatedContentType);
         String timestamp = LocalDateTime.now().format(TIMESTAMP_FORMATTER);
 
-        for (int counter = 0; counter < MAX_RETRIES; counter++) {
+        for (int counter = 0; ; counter++) {
             Path targetFile = buildTargetFilePath(targetFolder, sanitizedBaseName, extension, timestamp, counter);
 
             try (OutputStream outputStream = Files.newOutputStream(
@@ -92,24 +91,13 @@ public class DocumentStorageService {
                 throw new StorageException("Failed to store scanned document.", exception);
             }
         }
-        LOGGER.error("Could not store scanned document after {} retries.", MAX_RETRIES);
-        throw new StorageException("Failed to store scanned document: max retries exceeded.");
     }
 
     public BackendHealthResponse getStorageHealth() {
-        Path targetFolder = resolve0;
-        String status = "UP";
+        Path targetFolder = resolveTargetFolder();
+        boolean writable = Files.isWritable(targetFolder);
+        long recentDocumentCount = listRecentDocuments(5).size();
 
-        try {
-            recentDocumentCount = listRecentDocuments(5).size();
-        } catch (StorageException exception) {
-            LOGGER.error("Failed to list recent documents during health check", exception);
-            status = "DEGRADED";
-            writable = false;
-        }
-
-        return new BackendHealthResponse(
-                writable ? status
         return new BackendHealthResponse(
                 writable ? "UP" : "DEGRADED",
                 writable,
@@ -170,11 +158,7 @@ public class DocumentStorageService {
         Path targetFolder = Path.of(storageProperties.getScanFolder()).toAbsolutePath().normalize();
 
         try {
-        Path fileNamePath = Path.of(cleanedPath).getFileName();
-        if (fileNamePath == null) {
-            return "scan-" + LocalDateTime.now().format(TIMESTAMP_FORMATTER);
-        }
-        String fileName = fileNamePath
+            Files.createDirectories(targetFolder);
             return targetFolder;
         } catch (IOException exception) {
             throw new StorageException("Target folder is not accessible: " + targetFolder, exception);

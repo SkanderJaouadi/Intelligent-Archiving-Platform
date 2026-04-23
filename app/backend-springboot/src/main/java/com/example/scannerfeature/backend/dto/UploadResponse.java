@@ -1,7 +1,6 @@
 package com.example.scannerfeature.backend.dto;
 
 import java.time.OffsetDateTime;
-import java.util.Optional;
 
 public record UploadResponse(
         boolean success,
@@ -10,7 +9,6 @@ public record UploadResponse(
         long fileSize,
         OffsetDateTime storedAt,
         String scannerId,
-        String provider,
-        Optional<String> errorMessage
+        String provider
 ) {
 }

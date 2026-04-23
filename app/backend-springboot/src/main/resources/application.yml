@@ -1,5 +1,5 @@
 server:
-  port: 8080
+  port: 8081
 
 spring:
   servlet:
@@ -9,6 +9,6 @@ spring:
 
 app:
   storage:
-    scan-folder: ${APP_SCAN_FOLDER:~/scanned-documents}
+    scan-folder: C:/app/scanned-documents
   cors:
-    allowed-origins: ${CORS_ALLOWED_ORIGINS:http://localhost:4200,http://127.0.0.1:4200}
+    allowed-origins: http://localhost:4200,http://127.0.0.1:4200

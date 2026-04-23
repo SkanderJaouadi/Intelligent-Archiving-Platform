@@ -647,18 +647,6 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
       return;
     }
 
-    // If hardware cancellation is supported, call the server-side cancel endpoint
-    if (this.scannerCapabilities?.supportsHardwareCancellation && this.selectedScanner?.id) {
-      this.scannerApiService.cancelScan(this.selectedScanner.id).subscribe({
-        next: () => {
-          LOGGER.info('Server-side scan cancellation initiated.');
-        },
-        error: (error) => {
-          LOGGER.error('Failed to cancel scan on server', error);
-        }
-      });
-    }
-
     this.scanSubscription.unsubscribe();
     this.scanSubscription = undefined;
     this.scanning = false;
