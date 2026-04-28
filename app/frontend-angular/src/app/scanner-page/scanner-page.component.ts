@@ -2,6 +2,7 @@ import { CommonModule } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnDestroy, OnInit } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { Router } from '@angular/router';
 import { MessageService } from 'primeng/api';
 import { ButtonModule } from 'primeng/button';
 import { CardModule } from 'primeng/card';
@@ -25,6 +26,7 @@ import {
   UploadResponse
 } from '../models';
 import { ScannerApiService } from '../scanner-api.service';
+import { PipelineApiService } from '../pipeline-api.service'; // Added import
 
 type StatusLevel = 'success' | 'error' | 'info';
 type CaptureMode = 'preview' | 'final';
@@ -117,11 +119,30 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
   private previewGeneration = 0;
   private capabilitiesGeneration = 0;
   private networkAdminInitialized = false;
+  indexingInProgress = false; // Added property for indexing status
+  indexingResult: any = null; // Added property for indexing result
+  
+  // Human-in-the-Loop properties
+  showHumanInLoop = false;
+  ocrExtractedText = '';
+  correctedText = '';
+  sessionId = '';
+
+  // OCR Options (all false by default)
+  ocrOptions = {
+    useOrientation: false,
+    useUnwarp: false,
+    useLayout: false,
+    useFormat: false,
+    mergeTables: false
+  };
 
   constructor(
     private readonly scannerApiService: ScannerApiService,
     private readonly documentApiService: DocumentApiService,
-    private readonly messageService: MessageService
+    private readonly messageService: MessageService,
+    private readonly pipelineApiService: PipelineApiService,
+    private readonly router: Router
   ) {}
 
   ngOnInit(): void {
@@ -673,6 +694,9 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
             'success',
             true
           );
+          
+          // Trigger indexing pipeline after successful upload
+          this.triggerIndexing(response.storedFileName);
         },
         error: (error) => {
           void this.handleErrorStatus(
@@ -681,6 +705,249 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
           );
         }
       });
+  }
+
+  // Method to trigger the indexing pipeline (Step 1: Run OCR)
+  triggerIndexing(fileName: string): void {
+    if (this.indexingInProgress) {
+      return;
+    }
+
+    this.indexingInProgress = true;
+    this.indexingResult = null;
+    this.showHumanInLoop = false;
+    
+    // Create indexing request
+    const indexingRequest = {
+      documentId: fileName,
+      ocrConfig: {
+        useDocOrientationClassify: this.enableAutoRotate,
+        useDocUnwarping: true,
+        useLayoutDetection: true,
+        formatBlockContent: true,
+        mergeTables: this.enableDocumentCleanup
+      },
+      chunkConfig: {
+        maxTokens: 500,
+        minTokens: 150,
+        overlapRatio: 0.2
+      }
+    };
+
+    // Create a file object from the scan result for the indexing pipeline
+    const file = new File([this.scanResult!.blob], fileName, {
+      type: this.scanResult!.contentType
+    });
+
+    // Step 1: Run OCR and pause for Human-in-the-Loop
+    this.pipelineApiService.runOCR(file, fileName, indexingRequest).subscribe({
+      next: (result) => {
+        this.indexingInProgress = false;
+        
+        if (result.success) {
+          // Show Human-in-the-Loop interface
+          this.showHumanInLoop = true;
+          this.sessionId = result.session_id;
+          this.ocrExtractedText = result.extracted_text;
+          this.correctedText = result.extracted_text; // Pre-fill with extracted text
+          
+          this.messageService.add({
+            severity: 'info',
+            summary: 'OCR Complete',
+            detail: 'Please review and correct the extracted text, then confirm to continue.'
+          });
+        } else {
+          this.setStatus(`OCR failed: ${result.message}`, 'error', true);
+        }
+      },
+      error: (error) => {
+        this.indexingInProgress = false;
+        this.setStatus(`OCR failed: ${error.message}`, 'error', true);
+      }
+    });
+  }
+
+  // Method to trigger indexing from OCR options (after scan)
+  triggerIndexingFromOptions(): void {
+    if (!this.scanResult) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Warning',
+        detail: 'No scanned document available'
+      });
+      return;
+    }
+
+    const fileName = this.scanResult.fileName;
+    
+    if (this.indexingInProgress) {
+      return;
+    }
+
+    console.log('[OCR] Starting OCR pipeline for:', fileName);
+    this.indexingInProgress = true;
+    this.indexingResult = null;
+    this.showHumanInLoop = false;
+    
+    // Create indexing request with OCR options from UI
+    const indexingRequest = {
+      documentId: fileName,
+      ocrConfig: {
+        useDocOrientationClassify: this.ocrOptions.useOrientation,
+        useDocUnwarping: this.ocrOptions.useUnwarp,
+        useLayoutDetection: this.ocrOptions.useLayout,
+        formatBlockContent: this.ocrOptions.useFormat,
+        mergeTables: this.ocrOptions.mergeTables
+      },
+      chunkConfig: {
+        maxTokens: 500,
+        minTokens: 150,
+        overlapRatio: 0.2
+      }
+    };
+
+    // Create a file object from the scan result
+    const file = new File([this.scanResult!.blob], fileName, {
+      type: this.scanResult!.contentType
+    });
+
+    console.log('[OCR] Calling pipeline.runOCR()...');
+    // Step 1: Run OCR and pause for Human-in-the-Loop
+    this.pipelineApiService.runOCR(file, fileName, indexingRequest).subscribe({
+      next: (result) => {
+        console.log('[OCR] Pipeline response:', result);
+        this.indexingInProgress = false;
+        
+        if (result && result.success) {
+          // Access snake_case fields from backend response
+          const sessionId = result['session_id'] || result.sessionId;
+          const extractedText = result['extracted_text'] || result.extractedText || '';
+          
+          console.log('[OCR] Session ID:', sessionId);
+          console.log('[OCR] Extracted text length:', extractedText.length);
+          
+          // Show Human-in-the-Loop interface
+          this.showHumanInLoop = true;
+          this.sessionId = sessionId;
+          this.ocrExtractedText = extractedText;
+          this.correctedText = extractedText || 'No text extracted';
+          
+          console.log('[OCR] Human-in-the-loop UI activated');
+          
+          this.messageService.add({
+            severity: 'info',
+            summary: 'OCR Complete',
+            detail: `Extracted ${extractedText.length} characters. Review and correct the text.`
+          });
+        } else {
+          console.error('[OCR] OCR failed:', result);
+          this.setStatus(`OCR failed: ${result?.message || 'Unknown error'}`, 'error', true);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'OCR Failed',
+            detail: result?.message || 'Unknown error'
+          });
+        }
+      },
+      error: (error) => {
+        console.error('[OCR] Pipeline error:', error);
+        this.indexingInProgress = false;
+        this.setStatus(`OCR failed: ${error.message || error}`, 'error', true);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'OCR Error',
+          detail: error.message || error.toString()
+        });
+      }
+    });
+  }
+
+  // Method to confirm OCR results and continue with indexing (Step 2)
+  confirmOCRResults(): void {
+    console.log('[Confirm] Confirm button clicked!');
+    
+    if (!this.sessionId) {
+      this.messageService.add({
+        severity: 'warn',
+        summary: 'Warning',
+        detail: 'No active session found'
+      });
+      return;
+    }
+
+    console.log('[Confirm] Session ID:', this.sessionId);
+    console.log('[Confirm] Corrected text length:', this.correctedText?.length);
+
+    this.indexingInProgress = true;
+    this.showHumanInLoop = false;
+
+    const indexingRequest = {
+      chunkConfig: {
+        maxTokens: 500,
+        minTokens: 150,
+        overlapRatio: 0.2
+      }
+    };
+
+    console.log('[Confirm] Calling confirmAndIndex()...');
+    // Step 2: Confirm and continue with chunking + indexing
+    this.pipelineApiService.confirmAndIndex(
+      this.sessionId,
+      this.correctedText,
+      indexingRequest
+    ).subscribe({
+      next: (result) => {
+        console.log('[Confirm] Indexing response:', result);
+        this.indexingInProgress = false;
+        this.indexingResult = result;
+        this.sessionId = '';
+
+        if (result && result.success) {
+          this.setStatus(`Document indexed successfully with ${result.chunksIndexed} chunks`, 'success', true);
+          this.showHumanInLoop = false;
+          this.messageService.add({
+            severity: 'success',
+            summary: 'Success',
+            detail: `Document indexed with ${result.chunksIndexed} chunks`
+          });
+        } else {
+          this.setStatus(`Indexing failed: ${result?.message}`, 'error', true);
+          this.messageService.add({
+            severity: 'error',
+            summary: 'Indexing Failed',
+            detail: result?.message || 'Unknown error'
+          });
+        }
+      },
+      error: (error) => {
+        console.error('[Confirm] Indexing error:', error);
+        this.indexingInProgress = false;
+        this.showHumanInLoop = true; // Show again so user can retry
+        this.setStatus(`Indexing failed: ${error.message || error}`, 'error', true);
+        this.messageService.add({
+          severity: 'error',
+          summary: 'Indexing Error',
+          detail: error.message || error.toString()
+        });
+      }
+    });
+  }
+
+  // Cancel Human-in-the-Loop
+  cancelIndexing(): void {
+    this.showHumanInLoop = false;
+    this.indexingInProgress = false;
+    this.sessionId = '';
+    this.messageService.add({
+      severity: 'info',
+      summary: 'Cancelled',
+      detail: 'Indexing cancelled'
+    });
+  }
+
+  // Method to navigate to query page
+  goToQueryPage(): void {
+    this.router.navigate(['/query']);
   }
 
   hasPreview(): boolean {

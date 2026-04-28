@@ -629,3 +629,196 @@
     min-height: 18rem;
   }
 }
+
+/* Indexing status styles */
+.indexing-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  color: #2e7d32;
+}
+
+.indexing-result {
+  margin-top: 10px;
+  padding: 10px;
+  background-color: #e3f2fd;
+  border-radius: 4px;
+  border-left: 4px solid #2196f3;
+}
+
+.indexing-result p {
+  margin: 5px 0 0 0;
+}
+
+/* Indexing animation styles */
+.indexing-animation {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  padding: 2rem;
+}
+
+.indexing-spinner {
+  display: flex;
+  justify-content: center;
+}
+
+.indexing-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  width: 100%;
+  max-width: 400px;
+}
+
+.step {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+.step i {
+  font-size: 1.5rem;
+  width: 2rem;
+  text-align: center;
+}
+
+.step-complete {
+  color: #4caf50;
+}
+
+.step-processing {
+  color: #ff9800;
+}
+
+.step-pending {
+  color: #bdbdbd;
+}
+
+/* OCR Options section */
+.ocr-options-section {
+  margin-top: 20px;
+  padding: 15px;
+  background-color: #f8f9fa;
+  border-radius: 8px;
+  border: 2px solid #e9ecef;
+}
+
+.ocr-options-section h4 {
+  margin: 0 0 15px 0;
+  color: #2c3e50;
+  font-size: 1.1rem;
+}
+
+.ocr-options-section .checkbox-stack {
+  margin-bottom: 20px;
+}
+
+.ocr-options-section .checkbox-row {
+  margin-bottom: 10px;
+}
+
+.ocr-options-section .checkbox-row label {
+  margin-left: 8px;
+  font-weight: 500;
+  color: #495057;
+}
+
+.ocr-options-section button {
+  width: 100%;
+}
+
+/* OCR Options card - replaces sidebar after scan */
+.ocr-options-card {
+  border: 2px solid #3498db;
+}
+
+.ocr-options-card .card-header {
+  background-color: #3498db;
+  color: white;
+}
+
+.ocr-options-card h4 {
+  margin: 0 0 15px 0;
+  color: #2c3e50;
+  font-size: 1.1rem;
+}
+
+.ocr-options-card .checkbox-stack {
+  margin-bottom: 20px;
+}
+
+.ocr-options-card .checkbox-row {
+  margin-bottom: 10px;
+  display: flex;
+  align-items: center;
+}
+
+.ocr-options-card .checkbox-row label {
+  margin-left: 8px;
+  font-weight: 500;
+  color: #495057;
+}
+
+.ocr-options-card button {
+  width: 100%;
+}
+
+/* Human-in-the-loop interface */
+.human-in-loop-interface {
+  height: 100%;
+}
+
+.hil-split {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+  height: 100%;
+}
+
+.hil-image {
+  min-height: 400px;
+}
+
+.hil-text {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+}
+
+.hil-text h4 {
+  margin: 0 0 10px 0;
+  color: #2c3e50;
+}
+
+.correction-textarea {
+  width: 100%;
+  padding: 12px;
+  border: 2px solid #e0e0e0;
+  border-radius: 8px;
+  font-family: monospace;
+  font-size: 14px;
+  line-height: 1.6;
+  resize: vertical;
+  flex: 1;
+  min-height: 300px;
+}
+
+.correction-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: flex-end;
+  padding-top: 10px;
+}
+
+.correction-actions button {
+  min-width: 140px;
+}
+
+.preview-navigation {
+  margin-top: 1.5rem;
+  text-align: center;
+}

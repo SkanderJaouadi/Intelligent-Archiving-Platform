@@ -145,3 +145,77 @@ export const DEFAULT_SCAN_SETTINGS: ScanSettings = {
   enableAutoRotate: true,
   skipBlankPages: false
 };
+
+// OCR Configuration
+export interface OCRConfig {
+  useDocOrientationClassify: boolean;
+  useDocUnwarping: boolean;
+  useLayoutDetection: boolean;
+  formatBlockContent: boolean;
+  mergeTables: boolean;
+}
+
+// Chunk Configuration
+export interface ChunkConfig {
+  maxTokens: number;
+  minTokens: number;
+  overlapRatio: number;
+}
+
+// Embedding Configuration
+export interface EmbeddingConfig {
+  topK: number;
+  rerankTopN: number;
+}
+
+// Indexing Request and Response
+export interface IndexingRequest {
+  documentId?: string;
+  documentPath?: string;
+  ocrConfig?: OCRConfig;
+  chunkConfig?: ChunkConfig;
+}
+
+export interface IndexingResult {
+  success: boolean;
+  message: string;
+  embeddedCount: number;
+  chunksCreated?: number;
+  chunksIndexed?: number;
+  sessionId?: string;
+  session_id?: string;      // snake_case from backend
+  documentId?: string;
+  document_id?: string;     // snake_case from backend
+  extractedText?: string;
+  extracted_text?: string;  // snake_case from backend
+  humanInLoop?: boolean;
+  storage?: {
+    document_bucket?: string;
+    chunks_bucket?: string;
+  };
+}
+
+// Query Request and Response
+export interface QueryRequest {
+  queryText: string;
+  topK: number;
+  rerankTopN: number;
+}
+
+export interface QueryResult {
+  success: boolean;
+  message: string;
+  totalHits: number;
+  returnedCount: number;
+  documents: DocumentDetails[];
+}
+
+export interface DocumentDetails {
+  documentId: string;
+  chunkId: string;
+  content: string;
+  highlightedText: string;
+  pageNumber: number;
+  score: number;
+  imageUrl?: string;
+}

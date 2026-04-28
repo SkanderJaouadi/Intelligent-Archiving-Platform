@@ -5,318 +5,462 @@
   <div class="background-orb orb-b"></div>
 
   <div class="workspace-grid">
-    <p-card
-      header="Controles de numerisation"
-      subheader="Lancez un apercu rapide, puis capturez le fichier final seulement quand le rendu vous convient."
-      styleClass="control-card"
-    >
-      <div class="control-stack">
-        <div class="field-stack">
-          <label for="scannerSelect">Scanners disponibles</label>
-          <p-select
-            inputId="scannerSelect"
-            [options]="scannerOptions"
-            optionLabel="label"
-            optionValue="value"
-            optionDisabled="disabled"
-            [(ngModel)]="selectedScannerId"
-            (ngModelChange)="onScannerSelectionChange($event)"
-            placeholder="Selectionner un scanner"
-            [disabled]="loadingScanners || scanning || saving"
-            [loading]="loadingScanners"
-            [fluid]="true"
-            appendTo="body"
-          ></p-select>
+    <!-- Control Card (Sidebar) -->
+    @if (!scanResult || indexingInProgress || showHumanInLoop) {
+      <p-card
+        header="Controles de numerisation"
+        subheader="Lancez un apercu rapide, puis capturez le fichier final seulement quand le rendu vous convient."
+        styleClass="control-card"
+      >
+        <div class="control-stack">
+          <div class="field-stack">
+            <label for="scannerSelect">Scanners disponibles</label>
+            <p-select
+              inputId="scannerSelect"
+              [options]="scannerOptions"
+              optionLabel="label"
+              optionValue="value"
+              optionDisabled="disabled"
+              [(ngModel)]="selectedScannerId"
+              (ngModelChange)="onScannerSelectionChange($event)"
+              placeholder="Selectionner un scanner"
+              [disabled]="loadingScanners || scanning || saving"
+              [loading]="loadingScanners"
+              [fluid]="true"
+              appendTo="body"
+            ></p-select>
 
-          @if (!selectedScannerChoice || !selectedScanner) {
-            <small class="hint-text">
-              Chargez les scanners depuis l'agent Windows local puis choisissez un peripherique.
-            </small>
-          }
-
-          <!-- Network scanner provisioning UI hidden for the end-user flow. -->
-        </div>
-
-        <div class="field-stack">
-          <label for="sourceSelect">Source de numerisation</label>
-          <p-select
-            inputId="sourceSelect"
-            [options]="sourceOptions"
-            optionLabel="label"
-            optionValue="value"
-            [(ngModel)]="selectedScanSource"
-            (ngModelChange)="onSourceSelectionChange($event)"
-            [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
-            [fluid]="true"
-          ></p-select>
-          <small class="hint-text">
-            La source proposee depend du scanner choisi et de ses capacites reelles.
-          </small>
-        </div>
-
-        <div class="field-stack">
-          <label for="colorModeSelect">Mode couleur</label>
-          <p-select
-            inputId="colorModeSelect"
-            [options]="colorModeOptions"
-            optionLabel="label"
-            optionValue="value"
-            [(ngModel)]="selectedColorMode"
-            [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
-            [fluid]="true"
-          ></p-select>
-        </div>
-
-        <div class="field-stack">
-          <label for="outputSelect">Format de sortie final</label>
-          <p-select
-            inputId="outputSelect"
-            [options]="outputFormatOptions"
-            optionLabel="label"
-            optionValue="value"
-            [(ngModel)]="selectedOutputFormat"
-            [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
-            [fluid]="true"
-          ></p-select>
-        </div>
-
-        <div class="field-stack">
-          <label for="dpiSelect">Qualite du scan final</label>
-          <p-select
-            inputId="dpiSelect"
-            [options]="finalDpiOptions"
-            optionLabel="label"
-            optionValue="value"
-            [(ngModel)]="selectedFinalDpi"
-            [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
-            [fluid]="true"
-          ></p-select>
-          <small class="hint-text">
-            L'apercu utilise {{ previewDpi }} PPP en {{ previewOutputLabel.toLowerCase() }} avec un profil leger. Le scan final suit les valeurs supportees par le scanner.
-          </small>
-        </div>
-
-        <div class="field-stack checkbox-field">
-          <div class="checkbox-stack">
-            <div class="checkbox-row">
-              <p-checkbox
-                inputId="cleanupToggle"
-                [(ngModel)]="enableDocumentCleanup"
-                [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
-              ></p-checkbox>
-              <label for="cleanupToggle">Ameliorer le document</label>
-            </div>
-            <small class="hint-text">
-              Active un auto-cadrage, un redressement et un nettoyage du contraste pour les documents papier classiques.
-            </small>
-
-            <div class="checkbox-row">
-              <p-checkbox
-                inputId="rotateToggle"
-                [(ngModel)]="enableAutoRotate"
-                [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
-              ></p-checkbox>
-              <label for="rotateToggle">Corriger l orientation</label>
-            </div>
-            <small class="hint-text">
-              Tourne automatiquement les pages capturees de cote pour un rendu plus lisible.
-            </small>
-
-            <div class="checkbox-row">
-              <p-checkbox
-                inputId="blankToggle"
-                [(ngModel)]="skipBlankPages"
-                [binary]="true"
-                [disabled]="loadingCapabilities || scanning || saving"
-              ></p-checkbox>
-              <label for="blankToggle">Ignorer les pages blanches</label>
-            </div>
-            <small class="hint-text">
-              Pratique surtout avec le chargeur automatique pour eviter les pages vides dans le resultat final.
-            </small>
-
-            @if (canToggleDuplex) {
-              <div class="checkbox-row">
-                <p-checkbox
-                  inputId="duplexToggle"
-                  [(ngModel)]="enableDuplex"
-                  [binary]="true"
-                  [disabled]="loadingCapabilities || scanning || saving"
-                ></p-checkbox>
-                <label for="duplexToggle">Utiliser le recto verso</label>
-              </div>
+            @if (!selectedScannerChoice || !selectedScanner) {
               <small class="hint-text">
-                Active le recto verso uniquement quand le chargeur automatique et le scanner le supportent.
+                Chargez les scanners depuis l'agent Windows local puis choisissez un peripherique.
               </small>
             }
           </div>
-        </div>
 
-        <div
-          class="status-panel"
-          [class.status-success]="statusLevel === 'success'"
-          [class.status-error]="statusLevel === 'error'"
-          [class.status-info]="statusLevel === 'info'"
-        >
-          <span class="status-label">{{ statusPanelLabel }}</span>
-          <strong>{{ statusMessage }}</strong>
-        </div>
+          <div class="field-stack">
+            <label for="sourceSelect">Source de numerisation</label>
+            <p-select
+              inputId="sourceSelect"
+              [options]="sourceOptions"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="selectedScanSource"
+              (ngModelChange)="onSourceSelectionChange($event)"
+              [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
+              [fluid]="true"
+            ></p-select>
+            <small class="hint-text">
+              La source proposee depend du scanner choisi et de ses capacites reelles.
+            </small>
+          </div>
 
-        @if (scanResult) {
-          <section class="detail-panel">
-            <div class="detail-header">
-              <span class="status-label">Details du scan</span>
-              <span class="meta-chip">{{ scanResult.provider || 'Inconnu' }}</span>
-            </div>
+          <div class="field-stack">
+            <label for="colorModeSelect">Mode couleur</label>
+            <p-select
+              inputId="colorModeSelect"
+              [options]="colorModeOptions"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="selectedColorMode"
+              [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
+              [fluid]="true"
+            ></p-select>
+          </div>
 
-            <div class="detail-grid">
-              <div class="detail-item">
-                <span>Nom du fichier</span>
-                <strong>{{ scanResult.fileName }}</strong>
+          <div class="field-stack">
+            <label for="outputSelect">Format de sortie final</label>
+            <p-select
+              inputId="outputSelect"
+              [options]="outputFormatOptions"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="selectedOutputFormat"
+              [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
+              [fluid]="true"
+            ></p-select>
+          </div>
+
+          <div class="field-stack">
+            <label for="dpiSelect">Qualite du scan final</label>
+            <p-select
+              inputId="dpiSelect"
+              [options]="finalDpiOptions"
+              optionLabel="label"
+              optionValue="value"
+              [(ngModel)]="selectedFinalDpi"
+              [disabled]="loadingCapabilities || !selectedScannerId || scanning || saving"
+              [fluid]="true"
+            ></p-select>
+            <small class="hint-text">
+              L'apercu utilise {{ previewDpi }} PPP en {{ previewOutputLabel.toLowerCase() }} avec un profil leger. Le scan final suit les valeurs supportees par le scanner.
+            </small>
+          </div>
+
+          <div class="field-stack checkbox-field">
+            <div class="checkbox-stack">
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="cleanupToggle"
+                  [(ngModel)]="enableDocumentCleanup"
+                  [binary]="true"
+                  [disabled]="loadingCapabilities || scanning || saving"
+                ></p-checkbox>
+                <label for="cleanupToggle">Ameliorer le document</label>
               </div>
-              <div class="detail-item">
-                <span>Format</span>
-                <strong>{{ scanResult.contentType }}</strong>
+              <small class="hint-text">
+                Active un auto-cadrage, un redressement et un nettoyage du contraste pour les documents papier classiques.
+              </small>
+
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="rotateToggle"
+                  [(ngModel)]="enableAutoRotate"
+                  [binary]="true"
+                  [disabled]="loadingCapabilities || scanning || saving"
+                ></p-checkbox>
+                <label for="rotateToggle">Corriger l orientation</label>
               </div>
-              <div class="detail-item">
-                <span>Scanner</span>
-                <strong>{{ scanResult.scannerId }}</strong>
+              <small class="hint-text">
+                Tourne automatiquement les pages capturees de cote pour un rendu plus lisible.
+              </small>
+
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="blankToggle"
+                  [(ngModel)]="skipBlankPages"
+                  [binary]="true"
+                  [disabled]="loadingCapabilities || scanning || saving"
+                ></p-checkbox>
+                <label for="blankToggle">Ignorer les pages blanches</label>
               </div>
-              <div class="detail-item">
-                <span>Capture</span>
-                <strong>{{ captureModeDetailLabel }}</strong>
-              </div>
-              <div class="detail-item">
-                <span>Taille</span>
-                <strong>{{ scanFileSizeLabel }}</strong>
-              </div>
-              @if (scanTimingLabel) {
-                <div class="detail-item">
-                  <span>Duree</span>
-                  <strong>{{ scanTimingLabel }}</strong>
+              <small class="hint-text">
+                Pratique surtout avec le chargeur automatique pour eviter les pages vides dans le resultat final.
+              </small>
+
+              @if (canToggleDuplex) {
+                <div class="checkbox-row">
+                  <p-checkbox
+                    inputId="duplexToggle"
+                    [(ngModel)]="enableDuplex"
+                    [binary]="true"
+                    [disabled]="loadingCapabilities || scanning || saving"
+                  ></p-checkbox>
+                  <label for="duplexToggle">Utiliser le recto verso</label>
                 </div>
+                <small class="hint-text">
+                  Active le recto verso uniquement quand le chargeur automatique et le scanner le supportent.
+                </small>
               }
             </div>
+          </div>
 
-            @if (lastUploadResponse) {
-              <div class="saved-panel">
-                <span class="status-label">Enregistre cote serveur</span>
-                <strong>{{ lastUploadResponse.storedFileName }}</strong>
+          <div
+            class="status-panel"
+            [class.status-success]="statusLevel === 'success'"
+            [class.status-error]="statusLevel === 'error'"
+            [class.status-info]="statusLevel === 'info'"
+          >
+            <span class="status-label">{{ statusPanelLabel }}</span>
+            <strong>{{ statusMessage }}</strong>
+          </div>
+
+          @if (scanResult) {
+            <section class="detail-panel">
+              <div class="detail-header">
+                <span class="status-label">Details du scan</span>
+                <span class="meta-chip">{{ scanResult.provider || 'Inconnu' }}</span>
               </div>
-            }
-          </section>
-        }
 
-        @if (hasBusyState) {
-          <div class="activity-strip">
-            <p-progressSpinner
-              strokeWidth="6"
-              [style]="{ width: '2.2rem', height: '2.2rem' }"
-            ></p-progressSpinner>
-            <div>
-              <strong>Traitement</strong>
-              <span>{{ activityLabel }}</span>
+              <div class="detail-grid">
+                <div class="detail-item">
+                  <span>Nom du fichier</span>
+                  <strong>{{ scanResult.fileName }}</strong>
+                </div>
+                <div class="detail-item">
+                  <span>Format</span>
+                  <strong>{{ scanResult.contentType }}</strong>
+                </div>
+                <div class="detail-item">
+                  <span>Scanner</span>
+                  <strong>{{ scanResult.scannerId }}</strong>
+                </div>
+                <div class="detail-item">
+                  <span>Capture</span>
+                  <strong>{{ captureModeDetailLabel }}</strong>
+                </div>
+                <div class="detail-item">
+                  <span>Taille</span>
+                  <strong>{{ scanFileSizeLabel }}</strong>
+                </div>
+                @if (scanTimingLabel) {
+                  <div class="detail-item">
+                    <span>Duree</span>
+                    <strong>{{ scanTimingLabel }}</strong>
+                  </div>
+                }
+              </div>
+            </section>
+          }
+
+          @if (hasBusyState) {
+            <div class="activity-strip">
+              <p-progressSpinner
+                strokeWidth="6"
+                [style]="{ width: '2.2rem', height: '2.2rem' }"
+              ></p-progressSpinner>
+              <div>
+                <strong>Traitement</strong>
+                <span>{{ activityLabel }}</span>
+              </div>
+              @if (canCancelActiveScan) {
+                <button
+                  pButton
+                  type="button"
+                  label="Interrompre"
+                  icon="pi pi-stop"
+                  severity="danger"
+                  [outlined]="true"
+                  styleClass="toolbar-button network-inline-button"
+                  (click)="cancelScan()"
+                ></button>
+              }
             </div>
-            @if (canCancelActiveScan) {
-              <button
-                pButton
-                type="button"
-                label="Interrompre"
-                icon="pi pi-stop"
-                severity="danger"
-                [outlined]="true"
-                styleClass="toolbar-button network-inline-button"
-                (click)="cancelScan()"
-              ></button>
-            }
-          </div>
-        }
+          }
 
-        <div class="control-footer">
-          <div class="action-header">
-            <span class="status-label">Actions</span>
-            <strong>Suivez un parcours simple: charger, verifier, numeriser, enregistrer.</strong>
-            <small>{{ actionGuidance }}</small>
-          </div>
-
-          <div class="action-layout">
-            <div class="action-row utility-actions">
-              <button
-                pButton
-                type="button"
-                label="Actualiser"
-                icon="pi pi-refresh"
-                severity="secondary"
-                [outlined]="true"
-                styleClass="toolbar-button"
-                [loading]="loadingScanners"
-                [disabled]="scanning || saving"
-                (click)="refreshWorkspace(true)"
-              ></button>
-            </div>
-
-            <div class="action-row capture-actions">
-              <button
-                pButton
-                type="button"
-                label="Apercu rapide"
-                icon="pi pi-eye"
-                severity="secondary"
-                [outlined]="true"
-                styleClass="action-button"
-                [loading]="scanning && activeScanMode === 'preview'"
-                [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
-                (click)="previewDocument()"
-              ></button>
-              <button
-                pButton
-                type="button"
-                label="Numeriser"
-                icon="pi pi-camera"
-                severity="primary"
-                [raised]="true"
-                styleClass="action-button"
-                [loading]="scanning && activeScanMode === 'final'"
-                [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
-                (click)="scanDocument()"
-              ></button>
+          <div class="control-footer">
+            <div class="action-header">
+              <span class="status-label">Actions</span>
+              <strong>Suivez un parcours simple: charger, verifier, numeriser, enregistrer.</strong>
+              <small>{{ actionGuidance }}</small>
             </div>
 
-            <button
-              pButton
-              type="button"
-              label="Enregistrer sur le serveur"
-              icon="pi pi-upload"
-              styleClass="brand-accent-button action-button save-action"
-              [loading]="saving"
-              [disabled]="!canSaveScannedFile || scanning || saving"
-              (click)="saveToServer()"
-            ></button>
+            <div class="action-layout">
+              <div class="action-row utility-actions">
+                <button
+                  pButton
+                  type="button"
+                  label="Actualiser"
+                  icon="pi pi-refresh"
+                  severity="secondary"
+                  [outlined]="true"
+                  styleClass="toolbar-button"
+                  [loading]="loadingScanners"
+                  [disabled]="scanning || saving"
+                  (click)="refreshWorkspace(true)"
+                ></button>
+              </div>
+
+              <div class="action-row capture-actions">
+                <button
+                  pButton
+                  type="button"
+                  label="Apercu rapide"
+                  icon="pi pi-eye"
+                  severity="secondary"
+                  [outlined]="true"
+                  styleClass="action-button"
+                  [loading]="scanning && activeScanMode === 'preview'"
+                  [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
+                  (click)="previewDocument()"
+                ></button>
+                <button
+                  pButton
+                  type="button"
+                  label="Numeriser"
+                  icon="pi pi-camera"
+                  severity="primary"
+                  [raised]="true"
+                  styleClass="action-button"
+                  [loading]="scanning && activeScanMode === 'final'"
+                  [disabled]="!selectedScannerId || loadingCapabilities || scanning || saving"
+                  (click)="scanDocument()"
+                ></button>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
-    </p-card>
+      </p-card>
+    } @else if (scanResult && !indexingInProgress && !showHumanInLoop) {
+      <!-- OCR Options Card - replaces sidebar after scan -->
+      <p-card
+        header="OCR Options"
+        subheader="Configure OCR settings then click Index Document to start the pipeline."
+        styleClass="control-card ocr-options-card"
+      >
+        <div class="control-stack">
+          <div class="field-stack checkbox-field">
+            <div class="checkbox-stack">
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="ocrOrientation"
+                  [(ngModel)]="ocrOptions.useOrientation"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrOrientation">Orientation correction</label>
+              </div>
 
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="ocrUnwarp"
+                  [(ngModel)]="ocrOptions.useUnwarp"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrUnwarp">Unwarping</label>
+              </div>
+
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="ocrLayout"
+                  [(ngModel)]="ocrOptions.useLayout"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrLayout">Layout detection</label>
+              </div>
+
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="ocrFormat"
+                  [(ngModel)]="ocrOptions.useFormat"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrFormat">Content formatting</label>
+              </div>
+
+              <div class="checkbox-row">
+                <p-checkbox
+                  inputId="ocrMergeTables"
+                  [(ngModel)]="ocrOptions.mergeTables"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrMergeTables">Merge tables</label>
+              </div>
+            </div>
+          </div>
+
+          <div class="control-footer">
+            <div class="action-layout">
+              <button
+                pButton
+                type="button"
+                label="Index Document"
+                icon="pi pi-cloud-download"
+                styleClass="brand-accent-button action-button save-action"
+                [loading]="indexingInProgress"
+                (click)="triggerIndexingFromOptions()"
+              ></button>
+            </div>
+          </div>
+        </div>
+      </p-card>
+    }
+
+    <!-- Preview Card (Main Content) -->
     <p-card
-      header="Document numerise"
-      subheader="Verifiez le document avant de l'enregistrer cote serveur."
+      [header]="indexingInProgress ? 'Indexation en cours' : showHumanInLoop ? 'Correction humaine' : 'Document numerise'"
+      [subheader]="indexingInProgress ? 'Traitement du document dans le pipeline d\'indexation' : showHumanInLoop ? 'Vérifiez et corrigez les résultats OCR' : 'Verifiez le document avant de l\'enregistrer cote serveur.'"
       styleClass="preview-card"
     >
       <div class="preview-stack">
-        <div class="preview-topbar">
-          <div class="preview-copy">
-            <span class="preview-label">{{ captureLabel }}</span>
-            <strong>{{ scanResult ? scanResult.fileName : 'Aucun document en memoire' }}</strong>
+        <!-- Action buttons for navigation -->
+        @if (!indexingInProgress && !showHumanInLoop) {
+          <div class="preview-topbar">
+            <div class="preview-copy">
+              <span class="preview-label">{{ captureLabel }}</span>
+              <strong>{{ scanResult ? scanResult.fileName : 'Aucun document en memoire' }}</strong>
+            </div>
+
+            @if (selectedScanner) {
+              <span class="file-pill">{{ selectedScanner.name }}</span>
+            }
           </div>
+        }
 
-          @if (selectedScanner) {
-            <span class="file-pill">{{ selectedScanner.name }}</span>
-          }
-        </div>
+        @if (indexingInProgress) {
+          <div class="preview-placeholder indexing-animation">
+            <div class="indexing-spinner">
+              <p-progressSpinner
+                strokeWidth="6"
+                [style]="{ width: '5rem', height: '5rem' }"
+              ></p-progressSpinner>
+            </div>
+            <strong>Indexation du document en cours</strong>
+            <p>Le document est en train d'être traité par le pipeline d'intelligence artificielle...</p>
+            <div class="indexing-steps">
+              <div class="step">
+                <i class="pi pi-check-circle step-complete"></i>
+                <span>Stockage</span>
+              </div>
+              <div class="step">
+                <i class="pi pi-spin pi-spinner step-processing"></i>
+                <span>OCR</span>
+              </div>
+              <div class="step">
+                <i class="pi pi-clock step-pending"></i>
+                <span>Segmentation</span>
+              </div>
+              <div class="step">
+                <i class="pi pi-clock step-pending"></i>
+                <span>Embedding</span>
+              </div>
+              <div class="step">
+                <i class="pi pi-clock step-pending"></i>
+                <span>Indexation</span>
+              </div>
+            </div>
+          </div>
+        } @else if (showHumanInLoop && scanResult) {
+          <!-- Human-in-the-loop interface - side by side -->
+          <div class="human-in-loop-interface">
+            <div class="hil-split">
+              <div class="hil-image">
+                <div class="preview-frame image-frame">
+                  <a
+                    class="image-preview-link"
+                    [href]="fullResolutionUrl || previewUrl || '#'"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
+                    <img
+                      class="image-preview"
+                      [src]="previewUrl"
+                      [alt]="scanResult.fileName || 'Document scan'"
+                    />
+                  </a>
+                </div>
+              </div>
 
-        @if (scanning) {
+              <div class="hil-text">
+                <h4>OCR Results - Edit if needed</h4>
+                <textarea
+                  [(ngModel)]="correctedText"
+                  placeholder="Correct any errors in the OCR text..."
+                  rows="15"
+                  class="correction-textarea"
+                ></textarea>
+                
+                <div class="correction-actions">
+                  <button
+                    pButton
+                    type="button"
+                    label="Cancel"
+                    icon="pi pi-times"
+                    severity="secondary"
+                    [outlined]="true"
+                    (click)="cancelIndexing()"
+                  ></button>
+                  <button
+                    pButton
+                    type="button"
+                    label="Confirm & Index"
+                    icon="pi pi-check"
+                    severity="success"
+                    (click)="confirmOCRResults()"
+                  ></button>
+                </div>
+              </div>
+            </div>
+          </div>
+        } @else if (scanning) {
           <div class="preview-placeholder preview-loading">
             <p-progressSpinner
               strokeWidth="6"
@@ -331,7 +475,7 @@
               }}
             </p>
           </div>
-        } @else if (hasPreview() && isImagePreview()) {
+        } @else if (hasPreview() && isImagePreview() && !showHumanInLoop) {
           <div class="preview-frame image-frame">
             <a
               class="image-preview-link"
@@ -347,7 +491,7 @@
               />
             </a>
           </div>
-        } @else if (hasPreview() && isPdfPreview()) {
+        } @else if (hasPreview() && isPdfPreview() && !showHumanInLoop) {
           <div class="preview-placeholder pdf-preview">
             <i class="pi pi-file-pdf preview-icon"></i>
             <strong>Apercu PDF pret</strong>
@@ -371,7 +515,7 @@
           </div>
         }
 
-        @if (scanResult) {
+        @if (scanResult && !indexingInProgress && !showHumanInLoop) {
           <div class="preview-footnote">
             <span class="meta-chip meta-chip-strong">{{ scanResult.contentType }}</span>
             <span>
@@ -391,6 +535,20 @@
                 Ouvrir en pleine resolution
               </a>
             }
+          </div>
+        }
+
+        @if (!indexingInProgress && !showHumanInLoop) {
+          <div class="preview-navigation">
+            <button
+              pButton
+              type="button"
+              label="Aller à la recherche"
+              icon="pi pi-search"
+              severity="info"
+              [outlined]="true"
+              (click)="goToQueryPage()"
+            ></button>
           </div>
         }
       </div>

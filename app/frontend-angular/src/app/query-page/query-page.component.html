@@ -1,0 +1,150 @@
+<div class="query-container">
+  <div class="navigation-bar">
+    <button 
+      pButton 
+      type="button" 
+      label="Retour au scan" 
+      icon="pi pi-arrow-left"
+      (click)="goToScanPage()"
+      class="back-button">
+    </button>
+  </div>
+  
+  <div class="query-card">
+    <p-card header="Document Search" subheader="Enter your query to search through indexed documents">
+      <div class="query-form">
+        <div class="form-group">
+          <label for="queryText">Search Query</label>
+          <textarea 
+            id="queryText"
+            [(ngModel)]="queryText" 
+            pInputTextarea 
+            placeholder="Enter your search query here..." 
+            rows="3"
+            class="full-width"
+            [disabled]="isLoading">
+          </textarea>
+        </div>
+
+        <div class="form-group">
+          <label for="topK">Top K Results (for initial search)</label>
+          <input 
+            id="topK"
+            [(ngModel)]="topK" 
+            type="number" 
+            pInputText 
+            class="full-width"
+            [disabled]="isLoading"
+            min="1" 
+            max="1000">
+        </div>
+
+        <div class="form-group">
+          <label for="rerankTopN">Top N Results (after reranking)</label>
+          <input 
+            id="rerankTopN"
+            [(ngModel)]="rerankTopN" 
+            type="number" 
+            pInputText 
+            class="full-width"
+            [disabled]="isLoading"
+            min="1" 
+            max="100">
+        </div>
+
+        <div class="button-group">
+          <button 
+            pButton 
+            type="button" 
+            label="Search" 
+            icon="pi pi-search"
+            (click)="onQuery()"
+            [disabled]="isLoading || !queryText.trim()"
+            class="search-button">
+          </button>
+        </div>
+      </div>
+
+      <div class="loading-indicator" *ngIf="isLoading">
+        <p-progressBar mode="indeterminate"></p-progressBar>
+        <p>Processing your query...</p>
+      </div>
+
+      <!-- Search Results -->
+      <div class="results-section" *ngIf="queryResult && queryResult.documents && !isLoading">
+        <h3>Search Results (Top {{ queryResult.returnedCount }})</h3>
+        <div class="result-summary">
+          <p>Total hits: <strong>{{ queryResult.totalHits }}</strong></p>
+        </div>
+        
+        <div class="documents-list">
+          <div
+            *ngFor="let doc of queryResult.documents; let i = index"
+            class="document-card"
+            [class.selected]="selectedDocument?.chunkId === doc.chunkId"
+            (click)="viewDocument(doc)">
+            <div class="document-header">
+              <span class="document-rank">{{ i + 1 }}</span>
+              <span class="document-id">{{ doc.documentId }}</span>
+              <span class="document-score">Score: {{ doc.score }}</span>
+            </div>
+            <div class="document-preview">
+              <p class="highlighted-text">{{ doc.highlightedText }}</p>
+            </div>
+            <div class="document-actions">
+              <button
+                pButton
+                type="button"
+                label="View Document"
+                icon="pi pi-eye"
+                class="view-button">
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Document Viewer -->
+      <div class="document-viewer" *ngIf="isDocumentViewerOpen && selectedDocument">
+        <div class="viewer-header">
+          <h3>Document: {{ selectedDocument.documentId }} (Page {{ selectedDocument.pageNumber }})</h3>
+          <button
+            pButton
+            type="button"
+            label="Close"
+            icon="pi pi-times"
+            (click)="closeDocumentViewer()"
+            class="close-button">
+          </button>
+        </div>
+
+        <div class="viewer-content">
+          <div class="document-image-section">
+            <h4>Document Image:</h4>
+            <div class="image-frame">
+              <img
+                [src]="selectedDocument.imageUrl || 'assets/placeholder-doc.png'"
+                [alt]="selectedDocument.documentId"
+                class="document-image"
+                *ngIf="selectedDocument.imageUrl"
+              />
+              <div class="image-placeholder" *ngIf="!selectedDocument.imageUrl">
+                <i class="pi pi-image"></i>
+                <p>Document image will be displayed here</p>
+              </div>
+            </div>
+          </div>
+
+          <div class="highlighted-chunk-section">
+            <h4>Highlighted Chunk:</h4>
+            <div class="highlighted-text-box" [innerHTML]="selectedDocument.highlightedText"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="error-section" *ngIf="errorMessage">
+        <p class="error-message">{{ errorMessage }}</p>
+      </div>
+    </p-card>
+  </div>
+</div>

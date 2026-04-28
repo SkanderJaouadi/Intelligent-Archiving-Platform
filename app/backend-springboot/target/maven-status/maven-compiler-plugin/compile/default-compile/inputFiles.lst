@@ -1,5 +1,6 @@
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\config\StorageProperties.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\config\WebConfig.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\controller\ConfirmRequest.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\controller\DocumentController.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\dto\ApiErrorResponse.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\dto\BackendHealthResponse.java
@@ -8,6 +9,11 @@ C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\sr
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\dto\UploadResponse.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\exception\InvalidUploadException.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\exception\StorageException.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\pipeline\PipelineServiceClient.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\pipeline\request\ChunkConfig.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\pipeline\request\IndexingRequest.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\pipeline\request\OCRConfig.java
+C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\pipeline\request\QueryRequest.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\ScannerFeatureBackendApplication.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\service\DocumentStorageService.java
 C:\Users\GAMING\Desktop\Intelligent-Archiving-Platform\app\backend-springboot\src\main\java\com\example\scannerfeature\backend\web\GlobalExceptionHandler.java
