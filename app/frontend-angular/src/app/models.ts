@@ -151,6 +151,7 @@ export interface OCRConfig {
   useDocOrientationClassify: boolean;
   useDocUnwarping: boolean;
   useLayoutDetection: boolean;
+  useOcrForImageBlock: boolean;
   formatBlockContent: boolean;
   mergeTables: boolean;
 }

@@ -187,6 +187,7 @@ def build_chunks(
                     "token_count":        count_tokens(chunk_text, tokenizer),
                     "bbox":               merged["bbox"],
                     "block_ids":          [b.get("block_id") for b in section_blocks],
+                    "block_bboxes":       [b.get("block_bbox") for b in section_blocks if b.get("block_bbox")],
                     "contains_image_ocr": any(b.get("block_label") == "image" for b in section_blocks),
                 }
 

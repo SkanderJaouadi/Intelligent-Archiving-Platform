@@ -82,7 +82,7 @@ DEFAULT_OCR_OPTIONS: dict[str, bool] = {
     "use_doc_orientation_classify": True,
     "use_doc_unwarping":            True,
     "use_layout_detection":         True,
-    "use_ocr_for_image_block":      True,
+    "use_ocr_for_image_block":      False,
     "format_block_content":         True,
     "merge_layout_blocks":          False,
 }

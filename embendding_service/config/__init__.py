@@ -12,7 +12,7 @@ from .config import (
 )
 
 # Export setup functions
-from setup_config import (
+from .setup_config import (
     check_connection,
     create_pipeline,
     create_index,

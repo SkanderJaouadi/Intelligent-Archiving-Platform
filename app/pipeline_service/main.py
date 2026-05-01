@@ -10,10 +10,13 @@ import uuid
 import subprocess
 import time
 import logging
+import asyncio
 from pathlib import Path
 from typing import Optional, List, Dict, Any
 
 from fastapi import FastAPI, UploadFile, File, HTTPException, Query
+from fastapi.responses import StreamingResponse
+from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 import uvicorn
 
@@ -49,8 +52,9 @@ from object import upload_file, get_file_stream, list_files
 from chunk_builder import build_chunks
 
 # Embedding Service (Python 3.11+)
-from embedder import index_chunks
+from embedder import index_chunks, search as embed_search
 from opensearch_client import index_doc, hybrid_search
+from reranker import rerank, candidates_from_hits
 
 # ============================================================================
 # Constants
@@ -76,6 +80,14 @@ app = FastAPI(
     title="Intelligent Archiving Pipeline Service",
     description="Orchestrates OCR → Chunk → Embed → Index with Human-in-the-Loop",
     version="1.0.0"
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 @app.on_event("startup")
@@ -119,7 +131,7 @@ def run_ocr_subprocess(input_path: str, output_dir: str, opts: dict) -> dict:
     if not ocr_python.exists():
         ocr_python = _OCR_DIR / ".venv" / "bin" / "python"
     if not ocr_python.exists():
-        raise RuntimeError(f"OCR venv not found at {ocr_python}")
+        raise RuntimeError(f"OCR venv not found at {ocr_python}. Expected: {_OCR_DIR / '.venv'}")
     
     cmd = [str(ocr_python), "main.py", "--input", input_path, "--output", output_dir]
     
@@ -136,42 +148,60 @@ def run_ocr_subprocess(input_path: str, output_dir: str, opts: dict) -> dict:
         if opts.get(key, False):
             cmd.append(cli_flag)
     
-    print(f"Running OCR: {' '.join(cmd)}")
+    print(f"[OCR] Running: {' '.join(cmd)}")
+    print(f"[OCR] Input file: {input_path}")
+    print(f"[OCR] Output dir: {output_dir}")
+    print(f"[OCR] Options: {opts}")
+    
     t0 = time.perf_counter()
     
     env = os.environ.copy()
     env["PYTHONIOENCODING"] = "utf-8"
     
-    proc = subprocess.run(
-        cmd,
-        cwd=str(_OCR_DIR),
-        capture_output=True,
-        text=True,
-        timeout=600,
-        env=env
-    )
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(_OCR_DIR),
+            capture_output=True,
+            text=True,
+            timeout=600,
+            env=env
+        )
+    except subprocess.TimeoutExpired as e:
+        raise RuntimeError(f"OCR subprocess timed out after 600 seconds")
+    except FileNotFoundError as e:
+        raise RuntimeError(f"OCR Python executable not found: {ocr_python}")
     
     elapsed = time.perf_counter() - t0
-    print(f"OCR completed in {elapsed:.1f}s (exit {proc.returncode})")
+    print(f"[OCR] Completed in {elapsed:.1f}s (exit code: {proc.returncode})")
+    
+    if proc.stdout:
+        print(f"[OCR] STDOUT:\n{proc.stdout}")
+    if proc.stderr:
+        print(f"[OCR] STDERR:\n{proc.stderr}")
     
     if proc.returncode != 0:
-        raise RuntimeError(f"OCR failed (exit {proc.returncode}):\n{proc.stderr[-800:]}")
+        error_detail = proc.stderr[-1000:] if proc.stderr else proc.stdout[-1000:] if proc.stdout else "Unknown error"
+        raise RuntimeError(f"OCR failed (exit {proc.returncode}):\n{error_detail}")
     
+    # Find result JSON file
     stem = Path(input_path).stem
     json_path = Path(output_dir) / stem / "result.json"
     
     if not json_path.exists():
-        candidates = [p for p in Path(output_dir).rglob("*.json")]
+        candidates = list(Path(output_dir).rglob("*.json"))
         if not candidates:
-            raise RuntimeError(f"No JSON output in {output_dir}")
+            raise RuntimeError(f"No JSON output found in {output_dir}. Available files: {list(Path(output_dir).rglob('*'))}")
         json_path = candidates[0]
+        print(f"[OCR] Using JSON from: {json_path}")
     
+    print(f"[OCR] Reading result from: {json_path}")
     with open(json_path, "r", encoding="utf-8") as f:
         return json.load(f)
 
 
 def extract_text_from_ocr_json(ocr_json: dict) -> str:
-    """Extract all readable text from PaddleOCR-VL result, stripping HTML/markdown tags"""
+    """Extract all readable text from PaddleOCR-VL result, stripping HTML/markdown tags and error messages"""
     import re
     
     def find_texts(obj, depth=0):
@@ -198,16 +228,41 @@ def extract_text_from_ocr_json(ocr_json: dict) -> str:
     
     # Remove HTML tags (more robust)
     clean_text = re.sub(r'<[^>]*>', '', raw_text)
+    
     # Remove markdown
-    clean_text = re.sub(r'[#*`_~]', '', clean_text)
-    # Remove extra whitespace but preserve newlines
+    clean_text = re.sub(r'[#*`_~\[\]()]', '', clean_text)
+    
+    # Remove common OCR error messages and placeholders
+    error_patterns = [
+        r'\bblurry\s+text\b.*?(?:\n|$)',
+        r"couldn't extract\b.*?(?:\n|$)",
+        r'\bcouldn\'t extract\b.*?(?:\n|$)',
+        r'\berror\s+extracting\b.*?(?:\n|$)',
+        r'\b(OCR|extraction)\s+failed\b.*?(?:\n|$)',
+        r'\[.*?(error|placeholder|unknown).*?\]',
+        r'<(error|placeholder)>.*?</\1>',
+    ]
+    
+    for pattern in error_patterns:
+        clean_text = re.sub(pattern, '', clean_text, flags=re.IGNORECASE | re.DOTALL)
+    
+    # Remove extra whitespace but preserve meaningful line breaks
     lines = [line.strip() for line in clean_text.split('\n')]
-    clean_text = '\n'.join(line for line in lines if line)
+    # Filter empty lines and lines that are just whitespace or special characters
+    clean_lines = [
+        line for line in lines 
+        if line and not re.match(r'^[\s\-_=*+]+$', line)
+    ]
+    clean_text = '\n'.join(clean_lines)
+    
+    # Limit to reasonable length and remove excessive blank lines
+    clean_text = re.sub(r'\n\n\n+', '\n\n', clean_text)
     
     print(f"[Text Extraction] Clean text length: {len(clean_text)}")
     print(f"[Text Extraction] First 200 chars: {clean_text[:200]}")
+    print(f"[Text Extraction] Cleaned {len(raw_text) - len(clean_text)} characters")
     
-    return clean_text
+    return clean_text if clean_text else "No text extracted"
 
 # ============================================================================
 # API Endpoints
@@ -224,9 +279,11 @@ async def health():
 @app.post("/pipeline/ocr")
 async def step1_upload_and_ocr(
     file: UploadFile = File(...),
+    document_id: str = Query(None),
     use_orientation: bool = Query(True),
     use_unwarp: bool = Query(True),
     use_layout: bool = Query(True),
+    use_ocr_for_image_block: bool = Query(False),
     use_format: bool = Query(True),
     merge_tables: bool = Query(False)
 ):
@@ -241,11 +298,18 @@ async def step1_upload_and_ocr(
             tmp.write(content)
             tmp_path = tmp.name
         
-        document_id = f"{Path(file.filename).stem}_{uuid.uuid4().hex[:8]}"
+        # Use provided document_id or generate one
+        if not document_id:
+            document_id = f"{Path(file.filename).stem}_{uuid.uuid4().hex[:8]}"
+        else:
+            # Remove file extension from document_id if present
+            document_id = Path(document_id).stem
         
-        # Upload to Ceph docs bucket
+        # Upload to Ceph docs bucket with original file extension preserved
         print(f"\n[1/3] Uploading '{document_id}' to Ceph '{BUCKET_DOCS}' bucket...")
-        upload_result = upload_file(BUCKET_DOCS, tmp_path, document_id)
+        # Use document_id with the original suffix/extension
+        object_name_in_ceph = f"{document_id}{suffix}"
+        upload_result = upload_file(BUCKET_DOCS, tmp_path, object_name_in_ceph)
         print(f"✓ {upload_result}\n")
         
         # Run OCR via subprocess
@@ -257,11 +321,12 @@ async def step1_upload_and_ocr(
             "use_doc_orientation_classify": use_orientation,
             "use_doc_unwarping": use_unwarp,
             "use_layout_detection": use_layout,
-            "use_ocr_for_image_block": True,
+            "use_ocr_for_image_block": use_ocr_for_image_block,
             "format_block_content": use_format,
             "merge_layout_blocks": merge_tables,
         }
         
+        # Run OCR directly (blocking, as requested)
         ocr_json = run_ocr_subprocess(tmp_path, str(ocr_output_dir), ocr_options)
         print("✓ OCR completed\n")
         
@@ -287,10 +352,11 @@ async def step1_upload_and_ocr(
     except HTTPException:
         raise
     except Exception as e:
-        print(f"✗ OCR failed: {e}")
+        error_msg = str(e)
+        print(f"✗ OCR failed: {error_msg}")
         import traceback
         traceback.print_exc()
-        raise HTTPException(status_code=500, detail=str(e))
+        raise HTTPException(status_code=500, detail=f"OCR Error: {error_msg}")
 
 
 @app.post("/pipeline/confirm")
@@ -304,7 +370,13 @@ async def step2_confirm_and_index(
     Step 2: User confirms/corrects text → Chunk → Upload to Ceph 'chunks' → Embed & Index
     """
     try:
+        print(f"\n[CONFIRM] Session ID: {session_id}")
+        print(f"[CONFIRM] Corrected text length: {len(corrected_text) if corrected_text else 0}")
+        print(f"[CONFIRM] Max tokens: {max_tokens}, Overlap ratio: {overlap_ratio}")
+        
         if session_id not in _session_store:
+            print(f"[CONFIRM] ERROR: Session '{session_id}' not found in session store")
+            print(f"[CONFIRM] Available sessions: {list(_session_store.keys())}")
             raise HTTPException(status_code=404, detail="Session not found or expired")
         
         session = _session_store[session_id]
@@ -332,7 +404,7 @@ async def step2_confirm_and_index(
         print(f"✓ Created {chunk_count} chunks\n")
         
         # Upload chunks to Ceph
-        print("[2/3] Uploading chunks to Ceph '{BUCKET_CHUNKS}' bucket...")
+        print(f"[2/3] Uploading chunks to Ceph '{BUCKET_CHUNKS}' bucket...")
         chunk_object = f"{document_id}_chunks.json"
         upload_result = upload_file(BUCKET_CHUNKS, str(chunk_file), chunk_object)
         print(f"✓ {upload_result}\n")
@@ -383,15 +455,165 @@ async def query_docs(
 ):
     """Query documents with hybrid search + reranking"""
     try:
+        print(f"\n{'='*60}")
+        print(f"[QUERY] Searching for: '{query_text[:80]}...'")
+        print(f"[QUERY] Top K: {top_k}, Rerank Top N: {rerank_top_n}")
+        print(f"{'='*60}\n")
+        
+        if not query_text.strip():
+            return {"success": False, "message": "Empty query"}
+            
+        print("[1/3] Running hybrid search...")
+        # Run search in a separate thread since it's blocking
+        hits = await asyncio.to_thread(embed_search, query=query_text, top_k=top_k)
+        print(f"✓ Found {len(hits)} raw candidates\n")
+        
+        if not hits:
+            return {
+                "success": True,
+                "query": query_text,
+                "totalHits": 0,
+                "returnedCount": 0,
+                "results": [],
+                "message": "No results found"
+            }
+            
+        print(f"[2/3] Reranking top {rerank_top_n} candidates...")
+        candidates = await asyncio.to_thread(candidates_from_hits, hits)
+        ranked = await asyncio.to_thread(rerank, query_text, candidates, top_n=rerank_top_n)
+        print(f"✓ Reranking completed\n")
+        
+        print("[3/3] Resolving chunk metadata...")
+        results = []
+        for r in ranked:
+            # Simple resolution for now, using document_id from chunk_id
+            chunk_id = r.chunk_id
+            parts = chunk_id.rsplit("_p", 1)
+            document_id = parts[0] if len(parts) == 2 else chunk_id
+            
+            results.append({
+                "rank": r.rank,
+                "chunk_id": chunk_id,
+                "document_id": document_id,
+                "text": r.text,
+                "score": r.score if hasattr(r, 'score') else None
+            })
+            
+        print(f"✓ Return {len(results)} finalized results")
+        print(f"{'='*60}\n")
+        
         return {
             "success": True,
             "query": query_text,
-            "results": [],
-            "message": "Query endpoint ready"
+            "totalHits": len(hits),
+            "returnedCount": len(results),
+            "results": results,
+            "message": "Query completed successfully"
         }
     except Exception as e:
+        print(f"✗ Query failed: {e}")
+        import traceback
+        traceback.print_exc()
         raise HTTPException(status_code=500, detail=str(e))
 
+
+@app.get("/pipeline/chunk/{chunk_id}")
+async def get_chunk_details(chunk_id: str):
+    """Retrieve chunk details (text, bbox, page, etc.) from Ceph bucket 'chunks'"""
+    try:
+        # Extract document_id from chunk_id
+        # Chunk format: document_id_pPAGE_cINDEX
+        parts = chunk_id.rsplit("_p", 1)
+        document_id = parts[0] if len(parts) == 2 else chunk_id
+        
+        # Fetch the chunks file from Ceph
+        chunks_file_name = f"{document_id}_chunks.json"
+        
+        try:
+            stream = get_file_stream(BUCKET_CHUNKS, chunks_file_name)
+            if not stream:
+                raise HTTPException(status_code=404, detail=f"Chunks file for {document_id} not found")
+            
+            # Read stream into bytes
+            chunks_data = b""
+            for chunk in stream:
+                chunks_data += chunk
+            
+            # Parse JSON
+            chunks_json = json.loads(chunks_data.decode('utf-8'))
+            
+            # Find the specific chunk
+            for chunk in chunks_json.get("chunks", []):
+                if chunk["chunk_id"] == chunk_id:
+                    return {
+                        "success": True,
+                        "chunk": chunk,
+                        "message": "Chunk details retrieved successfully"
+                    }
+            
+            raise HTTPException(status_code=404, detail=f"Chunk {chunk_id} not found in chunks file")
+            
+        except json.JSONDecodeError as e:
+            raise HTTPException(status_code=500, detail=f"Failed to parse chunks JSON: {str(e)}")
+        except Exception as e:
+            if isinstance(e, HTTPException):
+                raise
+            raise HTTPException(status_code=500, detail=f"Failed to retrieve chunk: {str(e)}")
+            
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Error retrieving chunk details: {str(e)}")
+
+
+@app.get("/pipeline/document/{document_id}")
+async def get_document_image(document_id: str):
+    """Retrieve original file bytes from Ceph bucket 'docs' for traceback visualization."""
+    try:
+        all_files = list_files(BUCKET_DOCS)
+        if isinstance(all_files, str): # Error message returned
+            print(f"[DEBUG] list_files error: {all_files}")
+            all_files = []
+    except Exception as e:
+        print(f"[DEBUG] Error listing files: {e}")
+        all_files = []
+        
+    target_file = None
+    # 1. Exact match
+    if document_id in all_files:
+        target_file = document_id
+    # 2. Prefix match
+    if not target_file:
+        for f in all_files:
+            if f.startswith(f"{document_id}."):
+                target_file = f
+                break
+    # 3. Base ID match
+    if not target_file:
+        base_id = Path(document_id).stem
+        for f in all_files:
+            if f == base_id or f.startswith(f"{base_id}."):
+                target_file = f
+                break
+                
+    if target_file:
+        try:
+            stream = get_file_stream(BUCKET_DOCS, target_file)
+            if stream:
+                ext = Path(target_file).suffix.lower()
+                media_type = "application/pdf" if ext == ".pdf" else f"image/{ext[1:].replace('jpg', 'jpeg')}" if ext else "application/octet-stream"
+                
+                # Yield chunks to ensure FastAPI handles BytesIO correctly
+                def iterfile():
+                    stream.seek(0)
+                    while chunk := stream.read(8192):
+                        yield chunk
+                        
+                return StreamingResponse(iterfile(), media_type=media_type)
+        except Exception as e:
+            print(f"[DEBUG] Fetch failed for '{target_file}': {e}")
+            
+    raise HTTPException(status_code=404, detail=f"Document image for {document_id} not found in Ceph")
 
 if __name__ == "__main__":
     print("\n" + "="*60)

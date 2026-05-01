@@ -73,11 +73,16 @@ public class DocumentController {
             @RequestPart("file") MultipartFile file,
             @RequestPart(value = "request", required = false) @Valid IndexingRequest request) {
 
+        System.out.println("[Backend] /index endpoint called");
+        System.out.println("[Backend] File name: " + file.getOriginalFilename());
+        System.out.println("[Backend] Request received: " + (request != null ? "YES" : "NULL"));
+
         String documentId = request != null ? request.getDocumentId() : "doc-" + System.currentTimeMillis();
         
         boolean useOrientation = true;
         boolean useUnwarp = true;
         boolean useLayout = true;
+        boolean useOcrForImageBlock = false;
         boolean useFormat = true;
         boolean mergeTables = false;
         int maxTokens = 500;
@@ -87,8 +92,15 @@ public class DocumentController {
             useOrientation = request.getOcrConfig().isUseDocOrientationClassify();
             useUnwarp = request.getOcrConfig().isUseDocUnwarping();
             useLayout = request.getOcrConfig().isUseLayoutDetection();
+            useOcrForImageBlock = request.getOcrConfig().isUseOcrForImageBlock();
             useFormat = request.getOcrConfig().isFormatBlockContent();
             mergeTables = request.getOcrConfig().isMergeTables();
+            
+            System.out.println("[Backend] OCR Config - Orientation: " + useOrientation + ", Unwarp: " + useUnwarp + 
+                             ", Layout: " + useLayout + ", OcrForImageBlock: " + useOcrForImageBlock + 
+                             ", Format: " + useFormat + ", MergeTables: " + mergeTables);
+        } else {
+            System.out.println("[Backend] No OCR Config received - using defaults");
         }
         
         if (request != null && request.getChunkConfig() != null) {
@@ -96,9 +108,11 @@ public class DocumentController {
             overlapRatio = request.getChunkConfig().getOverlapRatio();
         }
 
+        System.out.println("[Backend] Calling runOCR with options - Orientation: " + useOrientation);
+        
         // TWO-STEP FLOW: Step 1 - Run OCR and return extracted text for Human-in-the-Loop
         PipelineServiceClient.OCRResult ocrResult = pipelineServiceClient.runOCR(
-                file, documentId, useOrientation, useUnwarp, useLayout, useFormat, mergeTables
+                file, documentId, useOrientation, useUnwarp, useLayout, useOcrForImageBlock, useFormat, mergeTables
         );
 
         // Return session ID and extracted text for user review
@@ -109,12 +123,20 @@ public class DocumentController {
         indexingResult.setExtractedText(ocrResult.getExtractedText());
         indexingResult.setMessage("OCR completed. Please review and correct the text.");
 
+        System.out.println("[Backend] OCR Result - Session ID: " + ocrResult.getSessionId() + 
+                         ", Text length: " + (ocrResult.getExtractedText() != null ? ocrResult.getExtractedText().length() : 0));
+
         return ResponseEntity.ok(indexingResult);
     }
 
     @PostMapping("/confirm")
     public ResponseEntity<IndexingResult> confirmAndIndex(
             @Valid @RequestBody ConfirmRequest request) {
+
+        System.out.println("[Backend] /confirm endpoint called");
+        System.out.println("[Backend] Session ID: " + request.getSessionId());
+        System.out.println("[Backend] Corrected text length: " + (request.getCorrectedText() != null ? request.getCorrectedText().length() : 0));
+        System.out.println("[Backend] Max tokens: " + request.getMaxTokens() + ", Overlap ratio: " + request.getOverlapRatio());
 
         // Step 2 - User confirms/corrects and continues with indexing
         IndexingResult result = pipelineServiceClient.confirmAndIndex(
@@ -123,6 +145,8 @@ public class DocumentController {
                 request.getMaxTokens(),
                 request.getOverlapRatio()
         );
+
+        System.out.println("[Backend] Confirm result - Success: " + result.isSuccess() + ", Chunks indexed: " + result.getChunksIndexed());
 
         return ResponseEntity.ok(result);
     }
@@ -138,5 +162,17 @@ public class DocumentController {
         );
 
         return ResponseEntity.ok(result);
+    }
+
+    @GetMapping("/chunk/{chunkId}")
+    public ResponseEntity<?> getChunkDetails(
+            @PathVariable @NotBlank String chunkId) {
+        return ResponseEntity.ok(pipelineServiceClient.getChunkDetails(chunkId));
+    }
+
+    @GetMapping("/document/{documentId}")
+    public ResponseEntity<?> getDocumentImage(
+            @PathVariable @NotBlank String documentId) {
+        return pipelineServiceClient.getDocumentImage(documentId);
     }
 }

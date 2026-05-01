@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable, throwError } from 'rxjs';
-import { catchError } from 'rxjs/operators';
+import { catchError, map } from 'rxjs/operators';
 import { IndexingRequest, IndexingResult, QueryRequest, QueryResult } from './models';
 
 @Injectable({ providedIn: 'root' })
@@ -12,17 +12,30 @@ export class PipelineApiService {
 
   // Step 1: Run OCR and return extracted text for Human-in-the-Loop
   runOCR(file: File, documentId: string, request: IndexingRequest): Observable<any> {
+    console.log('[PipelineAPI] runOCR called');
+    console.log('[PipelineAPI] OCR Options:', {
+      useDocOrientationClassify: request.ocrConfig?.useDocOrientationClassify,
+      useDocUnwarping: request.ocrConfig?.useDocUnwarping,
+      useLayoutDetection: request.ocrConfig?.useLayoutDetection,
+      formatBlockContent: request.ocrConfig?.formatBlockContent,
+      mergeTables: request.ocrConfig?.mergeTables
+    });
+
     const formData = new FormData();
     formData.append('file', file, file.name);
     
-    const params = new HttpParams()
-      .set('document_id', documentId)
-      .set('use_orientation', request.ocrConfig?.useDocOrientationClassify ?? true)
-      .set('use_unwarp', request.ocrConfig?.useDocUnwarping ?? true)
-      .set('use_layout', request.ocrConfig?.useLayoutDetection ?? true)
-      .set('use_format', request.ocrConfig?.formatBlockContent ?? true);
+    // Create a JSON Blob and append it as the request part
+    const requestBlob = new Blob([JSON.stringify(request)], { type: 'application/json' });
+    formData.append('request', requestBlob, 'request.json');
+    
+    console.log('[PipelineAPI] POST /api/documents/index with file and request parts');
 
-    return this.http.post<any>(`${this.baseUrl}/index`, formData, { params });
+    return this.http.post<any>(`${this.baseUrl}/index`, formData).pipe(
+      catchError((error) => {
+        console.error('[PipelineAPI] runOCR error:', error);
+        return throwError(() => error);
+      })
+    );
   }
 
   // Step 2: Confirm OCR results and continue with chunking + indexing
@@ -49,6 +62,30 @@ export class PipelineApiService {
   }
 
   queryDocuments(request: QueryRequest): Observable<QueryResult> {
-    return this.http.post<QueryResult>(`${this.baseUrl}/query`, request);
+    return this.http.post<any>(`${this.baseUrl}/query`, request).pipe(
+      map(res => {
+        if (res.results && !res.documents) {
+          res.documents = res.results.map((r: any) => ({
+            documentId: r.document_id || r.documentId || 'Unknown',
+            chunkId: r.chunk_id || r.chunkId || 'Unknown',
+            content: r.text || r.content || '',
+            highlightedText: r.text || r.highlightedText || '',
+            score: r.score || 0,
+            pageNumber: r.page || 1
+          }));
+        }
+        return res as QueryResult;
+      })
+    );
+  }
+
+  // Fetch chunk details including bounding box for highlighting
+  getChunkDetails(chunkId: string): Observable<any> {
+    return this.http.get<any>(`${this.baseUrl}/chunk/${chunkId}`).pipe(
+      catchError((error) => {
+        console.error('[PipelineAPI] getChunkDetails error:', error);
+        return throwError(() => error);
+      })
+    );
   }
 }

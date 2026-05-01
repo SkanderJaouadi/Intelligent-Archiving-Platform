@@ -42,10 +42,16 @@ public class PipelineServiceClient {
             boolean useOrientation,
             boolean useUnwarp,
             boolean useLayout,
+            boolean useOcrForImageBlock,
             boolean useFormat,
             boolean mergeTables) {
 
         String endpoint = pipelineServiceUrl + "/pipeline/ocr";
+        
+        System.out.println("[PipelineClient] Sending OCR request to: " + endpoint);
+        System.out.println("[PipelineClient] OCR Options - Orientation: " + useOrientation + ", Unwarp: " + useUnwarp + 
+                         ", Layout: " + useLayout + ", OcrForImageBlock: " + useOcrForImageBlock + 
+                         ", Format: " + useFormat + ", MergeTables: " + mergeTables);
 
         try {
             MultiValueMap<String, Object> body = new LinkedMultiValueMap<>();
@@ -61,8 +67,11 @@ public class PipelineServiceClient {
                     .queryParam("use_orientation", useOrientation)
                     .queryParam("use_unwarp", useUnwarp)
                     .queryParam("use_layout", useLayout)
+                    .queryParam("use_ocr_for_image_block", useOcrForImageBlock)
                     .queryParam("use_format", useFormat)
                     .queryParam("use_merge_layout", mergeTables);
+
+            System.out.println("[PipelineClient] Built URI: " + uriBuilder.toUriString());
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.MULTIPART_FORM_DATA);
@@ -74,6 +83,8 @@ public class PipelineServiceClient {
 
             if (response.getBody() != null) {
                 log.info("OCR completed for document: {}", documentId);
+                System.out.println("[PipelineClient] OCR Response - Session ID: " + response.getBody().getSessionId() + 
+                                 ", Extracted text length: " + (response.getBody().getExtractedText() != null ? response.getBody().getExtractedText().length() : 0));
                 return response.getBody();
             } else {
                 throw new PipelineException("Pipeline service returned null response");
@@ -81,6 +92,8 @@ public class PipelineServiceClient {
 
         } catch (RestClientException | IOException e) {
             log.error("Failed to run OCR: {}", e.getMessage());
+            System.out.println("[PipelineClient] OCR ERROR: " + e.getMessage());
+            e.printStackTrace();
             throw new PipelineException("Failed to run OCR", e);
         }
     }
@@ -97,24 +110,28 @@ public class PipelineServiceClient {
         String endpoint = pipelineServiceUrl + "/pipeline/confirm";
 
         try {
-            log.info("Confirming and indexing for session: {}", sessionId);
-            log.info("Corrected text length: {} chars", correctedText != null ? correctedText.length() : 0);
+            System.out.println("[PipelineClient] Confirming and indexing for session: " + sessionId);
+            System.out.println("[PipelineClient] Corrected text length: " + (correctedText != null ? correctedText.length() : 0) + " chars");
             
-            // Build JSON request body
-            Map<String, Object> requestBody = new HashMap<>();
-            requestBody.put("session_id", sessionId);
-            requestBody.put("corrected_text", correctedText != null ? correctedText : "");
-            requestBody.put("max_tokens", maxTokens);
-            requestBody.put("overlap_ratio", overlapRatio);
+            // Build URL with query parameters (FastAPI expects Query params, not body)
+            UriComponentsBuilder uriBuilder = UriComponentsBuilder.fromHttpUrl(endpoint)
+                    .queryParam("session_id", sessionId)
+                    .queryParam("corrected_text", correctedText != null ? correctedText : "")
+                    .queryParam("max_tokens", maxTokens)
+                    .queryParam("overlap_ratio", overlapRatio);
+            
+            System.out.println("[PipelineClient] Confirm URL: " + uriBuilder.toUriString());
 
             HttpHeaders headers = new HttpHeaders();
             headers.setContentType(MediaType.APPLICATION_JSON);
 
-            HttpEntity<Map<String, Object>> requestEntity = new HttpEntity<>(requestBody, headers);
+            HttpEntity<Void> requestEntity = new HttpEntity<>(null, headers);
 
-            ResponseEntity<IndexingResult> response = restTemplate.postForEntity(endpoint, requestEntity, IndexingResult.class);
+            ResponseEntity<IndexingResult> response = restTemplate.postForEntity(
+                    uriBuilder.toUriString(), requestEntity, IndexingResult.class);
 
             if (response.getBody() != null) {
+                System.out.println("[PipelineClient] Indexing response - Chunks indexed: " + response.getBody().getChunksIndexed());
                 log.info("Indexing completed for session: {}", sessionId);
                 return response.getBody();
             } else {
@@ -122,10 +139,13 @@ public class PipelineServiceClient {
             }
 
         } catch (org.springframework.web.client.HttpClientErrorException e) {
+            System.out.println("[PipelineClient] HTTP Error: " + e.getStatusCode() + " - " + e.getResponseBodyAsString());
             log.error("Pipeline service HTTP error: {} - {}", e.getStatusCode(), e.getResponseBodyAsString());
             throw new PipelineException("Pipeline service error: " + e.getResponseBodyAsString(), e);
         } catch (RestClientException e) {
+            System.out.println("[PipelineClient] Confirm ERROR: " + e.getMessage());
             log.error("Failed to confirm and index: {}", e.getMessage());
+            e.printStackTrace();
             throw new PipelineException("Failed to confirm and index: " + e.getMessage(), e);
         }
     }
@@ -157,6 +177,58 @@ public class PipelineServiceClient {
         } catch (RestClientException e) {
             log.error("Failed to query documents: {}", e.getMessage());
             throw new PipelineException("Failed to query documents", e);
+        }
+    }
+
+    /**
+     * Fetch chunk details (including bounding box) from the pipeline service
+     */
+    public Map<String, Object> getChunkDetails(String chunkId) {
+        String endpoint = pipelineServiceUrl + "/pipeline/chunk/" + chunkId;
+
+        try {
+            HttpEntity<Void> requestEntity = new HttpEntity<>(null, HttpHeaders.EMPTY);
+            ResponseEntity<Map> response = restTemplate.getForEntity(endpoint, Map.class);
+
+            if (response.getBody() != null) {
+                log.info("Fetched chunk details for: {}", chunkId);
+                return response.getBody();
+            } else {
+                throw new PipelineException("Pipeline service returned null response");
+            }
+
+        } catch (RestClientException e) {
+            log.error("Failed to fetch chunk details: {}", e.getMessage());
+            throw new PipelineException("Failed to fetch chunk details", e);
+        }
+    }
+
+    /**
+     * Fetch document image from the pipeline service
+     */
+    public ResponseEntity<?> getDocumentImage(String documentId) {
+        String endpoint = pipelineServiceUrl + "/pipeline/document/" + documentId;
+
+        try {
+            ResponseEntity<byte[]> response = restTemplate.getForEntity(endpoint, byte[].class);
+            
+            if (response.getBody() != null) {
+                log.info("Fetched document image for: {}", documentId);
+                
+                // Determine content type from headers or default to image/jpeg
+                HttpHeaders headers = new HttpHeaders();
+                String contentType = response.getHeaders().getContentType() != null ? 
+                    response.getHeaders().getContentType().toString() : "image/jpeg";
+                headers.setContentType(MediaType.parseMediaType(contentType));
+                
+                return new ResponseEntity<>(response.getBody(), headers, HttpStatus.OK);
+            } else {
+                throw new PipelineException("Pipeline service returned null response");
+            }
+
+        } catch (RestClientException e) {
+            log.error("Failed to fetch document image: {}", e.getMessage());
+            throw new PipelineException("Failed to fetch document image", e);
         }
     }
 

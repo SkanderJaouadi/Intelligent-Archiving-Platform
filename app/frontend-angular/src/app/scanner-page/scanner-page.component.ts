@@ -121,6 +121,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
   private networkAdminInitialized = false;
   indexingInProgress = false; // Added property for indexing status
   indexingResult: any = null; // Added property for indexing result
+  indexingStep = 0; // 0=OCR, 1=Segmentation, 2=Embedding, 3=Indexation
   
   // Human-in-the-Loop properties
   showHumanInLoop = false;
@@ -133,6 +134,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
     useOrientation: false,
     useUnwarp: false,
     useLayout: false,
+    useOcrForImageBlock: false,
     useFormat: false,
     mergeTables: false
   };
@@ -714,6 +716,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
     }
 
     this.indexingInProgress = true;
+    this.indexingStep = 0;
     this.indexingResult = null;
     this.showHumanInLoop = false;
     
@@ -724,6 +727,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
         useDocOrientationClassify: this.enableAutoRotate,
         useDocUnwarping: true,
         useLayoutDetection: true,
+        useOcrForImageBlock: false,
         formatBlockContent: true,
         mergeTables: this.enableDocumentCleanup
       },
@@ -786,6 +790,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
 
     console.log('[OCR] Starting OCR pipeline for:', fileName);
     this.indexingInProgress = true;
+    this.indexingStep = 0;
     this.indexingResult = null;
     this.showHumanInLoop = false;
     
@@ -796,6 +801,7 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
         useDocOrientationClassify: this.ocrOptions.useOrientation,
         useDocUnwarping: this.ocrOptions.useUnwarp,
         useLayoutDetection: this.ocrOptions.useLayout,
+        useOcrForImageBlock: this.ocrOptions.useOcrForImageBlock,
         formatBlockContent: this.ocrOptions.useFormat,
         mergeTables: this.ocrOptions.mergeTables
       },
@@ -879,7 +885,21 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
     console.log('[Confirm] Corrected text length:', this.correctedText?.length);
 
     this.indexingInProgress = true;
+    this.indexingStep = 1; // Start with Segmentation
     this.showHumanInLoop = false;
+    
+    // Simulate step progression visually
+    setTimeout(() => {
+      if (this.indexingInProgress && this.indexingStep === 1) {
+        this.indexingStep = 2; // Move to Embedding
+      }
+    }, 2000);
+    
+    setTimeout(() => {
+      if (this.indexingInProgress && this.indexingStep === 2) {
+        this.indexingStep = 3; // Move to Indexation
+      }
+    }, 12000);
 
     const indexingRequest = {
       chunkConfig: {
@@ -910,6 +930,15 @@ export class ScannerPageComponent implements OnDestroy, OnInit {
             summary: 'Success',
             detail: `Document indexed with ${result.chunksIndexed} chunks`
           });
+          
+          // Clear state for clean start after 3 seconds so user sees success message
+          setTimeout(() => {
+            this.scanResult = null;
+            this.previewUrl = null;
+            this.fullResolutionUrl = null;
+            this.lastUploadResponse = null;
+            this.router.navigate(['/']); // Refresh clean start
+          }, 3000);
         } else {
           this.setStatus(`Indexing failed: ${result?.message}`, 'error', true);
           this.messageService.add({

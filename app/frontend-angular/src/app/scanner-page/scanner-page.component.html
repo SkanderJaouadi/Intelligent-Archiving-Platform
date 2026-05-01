@@ -6,7 +6,7 @@
 
   <div class="workspace-grid">
     <!-- Control Card (Sidebar) -->
-    @if (!scanResult || indexingInProgress || showHumanInLoop) {
+    @if (!scanResult && !indexingInProgress && !showHumanInLoop) {
       <p-card
         header="Controles de numerisation"
         subheader="Lancez un apercu rapide, puis capturez le fichier final seulement quand le rendu vous convient."
@@ -164,43 +164,6 @@
             <strong>{{ statusMessage }}</strong>
           </div>
 
-          @if (scanResult) {
-            <section class="detail-panel">
-              <div class="detail-header">
-                <span class="status-label">Details du scan</span>
-                <span class="meta-chip">{{ scanResult.provider || 'Inconnu' }}</span>
-              </div>
-
-              <div class="detail-grid">
-                <div class="detail-item">
-                  <span>Nom du fichier</span>
-                  <strong>{{ scanResult.fileName }}</strong>
-                </div>
-                <div class="detail-item">
-                  <span>Format</span>
-                  <strong>{{ scanResult.contentType }}</strong>
-                </div>
-                <div class="detail-item">
-                  <span>Scanner</span>
-                  <strong>{{ scanResult.scannerId }}</strong>
-                </div>
-                <div class="detail-item">
-                  <span>Capture</span>
-                  <strong>{{ captureModeDetailLabel }}</strong>
-                </div>
-                <div class="detail-item">
-                  <span>Taille</span>
-                  <strong>{{ scanFileSizeLabel }}</strong>
-                </div>
-                @if (scanTimingLabel) {
-                  <div class="detail-item">
-                    <span>Duree</span>
-                    <strong>{{ scanTimingLabel }}</strong>
-                  </div>
-                }
-              </div>
-            </section>
-          }
 
           @if (hasBusyState) {
             <div class="activity-strip">
@@ -288,8 +251,44 @@
         styleClass="control-card ocr-options-card"
       >
         <div class="control-stack">
+          <section class="detail-panel" style="margin-bottom: 1.5rem;">
+            <div class="detail-header">
+              <span class="status-label">Details du scan</span>
+              <span class="meta-chip">{{ scanResult.provider || 'Inconnu' }}</span>
+            </div>
+
+            <div class="detail-grid">
+              <div class="detail-item">
+                <span>Nom du fichier</span>
+                <strong>{{ scanResult.fileName }}</strong>
+              </div>
+              <div class="detail-item">
+                <span>Format</span>
+                <strong>{{ scanResult.contentType }}</strong>
+              </div>
+              <div class="detail-item">
+                <span>Scanner</span>
+                <strong>{{ scanResult.scannerId }}</strong>
+              </div>
+              <div class="detail-item">
+                <span>Capture</span>
+                <strong>{{ captureModeDetailLabel }}</strong>
+              </div>
+              <div class="detail-item">
+                <span>Taille</span>
+                <strong>{{ scanFileSizeLabel }}</strong>
+              </div>
+              @if (scanTimingLabel) {
+                <div class="detail-item">
+                  <span>Duree</span>
+                  <strong>{{ scanTimingLabel }}</strong>
+                </div>
+              }
+            </div>
+          </section>
+
           <div class="field-stack checkbox-field">
-            <div class="checkbox-stack">
+            <div class="checkbox-stack" style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem;">
               <div class="checkbox-row">
                 <p-checkbox
                   inputId="ocrOrientation"
@@ -319,6 +318,15 @@
 
               <div class="checkbox-row">
                 <p-checkbox
+                  inputId="ocrImageBlock"
+                  [(ngModel)]="ocrOptions.useOcrForImageBlock"
+                  [binary]="true"
+                ></p-checkbox>
+                <label for="ocrImageBlock">OCR inside image blocks</label>
+              </div>
+
+              <div class="checkbox-row">
+                <p-checkbox
                   inputId="ocrFormat"
                   [(ngModel)]="ocrOptions.useFormat"
                   [binary]="true"
@@ -326,7 +334,7 @@
                 <label for="ocrFormat">Content formatting</label>
               </div>
 
-              <div class="checkbox-row">
+              <div class="checkbox-row" style="grid-column: span 2;">
                 <p-checkbox
                   inputId="ocrMergeTables"
                   [(ngModel)]="ocrOptions.mergeTables"
@@ -376,87 +384,119 @@
         }
 
         @if (indexingInProgress) {
-          <div class="preview-placeholder indexing-animation">
-            <div class="indexing-spinner">
-              <p-progressSpinner
-                strokeWidth="6"
-                [style]="{ width: '5rem', height: '5rem' }"
-              ></p-progressSpinner>
-            </div>
-            <strong>Indexation du document en cours</strong>
-            <p>Le document est en train d'être traité par le pipeline d'intelligence artificielle...</p>
-            <div class="indexing-steps">
-              <div class="step">
-                <i class="pi pi-check-circle step-complete"></i>
-                <span>Stockage</span>
+          <div class="indexing-container">
+            <div class="preview-placeholder indexing-animation">
+              <div class="indexing-spinner">
+                <p-progressSpinner
+                  strokeWidth="6"
+                  [style]="{ width: '5rem', height: '5rem' }"
+                ></p-progressSpinner>
               </div>
-              <div class="step">
-                <i class="pi pi-spin pi-spinner step-processing"></i>
-                <span>OCR</span>
-              </div>
-              <div class="step">
-                <i class="pi pi-clock step-pending"></i>
-                <span>Segmentation</span>
-              </div>
-              <div class="step">
-                <i class="pi pi-clock step-pending"></i>
-                <span>Embedding</span>
-              </div>
-              <div class="step">
-                <i class="pi pi-clock step-pending"></i>
-                <span>Indexation</span>
+              <strong>Indexation du document en cours</strong>
+              <p>Le document est en train d'être traité par le pipeline d'intelligence artificielle...</p>
+              <div class="indexing-steps">
+                <div class="step">
+                  <i class="pi pi-check-circle step-complete" style="color: var(--p-green-500);"></i>
+                  <span>Stockage</span>
+                </div>
+                <div class="step">
+                  @if (indexingStep > 0) {
+                    <i class="pi pi-check-circle step-complete" style="color: var(--p-green-500);"></i>
+                  } @else {
+                    <i class="pi pi-spin pi-spinner step-processing" style="color: var(--p-primary-500);"></i>
+                  }
+                  <span>OCR</span>
+                </div>
+                <div class="step">
+                  @if (indexingStep > 1) {
+                    <i class="pi pi-check-circle step-complete" style="color: var(--p-green-500);"></i>
+                  } @else if (indexingStep === 1) {
+                    <i class="pi pi-spin pi-spinner step-processing" style="color: var(--p-primary-500);"></i>
+                  } @else {
+                    <i class="pi pi-clock step-pending" style="color: var(--p-text-muted-color, #6c757d);"></i>
+                  }
+                  <span>Segmentation</span>
+                </div>
+                <div class="step">
+                  @if (indexingStep > 2) {
+                    <i class="pi pi-check-circle step-complete" style="color: var(--p-green-500);"></i>
+                  } @else if (indexingStep === 2) {
+                    <i class="pi pi-spin pi-spinner step-processing" style="color: var(--p-primary-500);"></i>
+                  } @else {
+                    <i class="pi pi-clock step-pending" style="color: var(--p-text-muted-color, #6c757d);"></i>
+                  }
+                  <span>Embedding</span>
+                </div>
+                <div class="step">
+                  @if (indexingStep > 3) {
+                    <i class="pi pi-check-circle step-complete" style="color: var(--p-green-500);"></i>
+                  } @else if (indexingStep === 3) {
+                    <i class="pi pi-spin pi-spinner step-processing" style="color: var(--p-primary-500);"></i>
+                  } @else {
+                    <i class="pi pi-clock step-pending" style="color: var(--p-text-muted-color, #6c757d);"></i>
+                  }
+                  <span>Indexation</span>
+                </div>
               </div>
             </div>
           </div>
         } @else if (showHumanInLoop && scanResult) {
-          <!-- Human-in-the-loop interface - side by side -->
+          <!-- Human-in-the-loop interface - Side-by-side layout -->
           <div class="human-in-loop-interface">
-            <div class="hil-split">
-              <div class="hil-image">
-                <div class="preview-frame image-frame">
-                  <a
-                    class="image-preview-link"
-                    [href]="fullResolutionUrl || previewUrl || '#'"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    <img
-                      class="image-preview"
-                      [src]="previewUrl"
-                      [alt]="scanResult.fileName || 'Document scan'"
-                    />
-                  </a>
-                </div>
+            <!-- Image section -->
+            <div class="hil-image-container">
+              <h4 class="hil-section-label">
+                <i class="pi pi-image"></i>
+                Aperçu du document scanné
+              </h4>
+              <div class="hil-image-frame">
+                <a
+                  class="image-preview-link"
+                  [href]="fullResolutionUrl || previewUrl || '#'"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <img
+                    class="hil-preview-img"
+                    [src]="previewUrl"
+                    [alt]="scanResult.fileName || 'Document scan'"
+                  />
+                </a>
               </div>
+            </div>
 
-              <div class="hil-text">
-                <h4>OCR Results - Edit if needed</h4>
-                <textarea
-                  [(ngModel)]="correctedText"
-                  placeholder="Correct any errors in the OCR text..."
-                  rows="15"
-                  class="correction-textarea"
-                ></textarea>
-                
-                <div class="correction-actions">
-                  <button
-                    pButton
-                    type="button"
-                    label="Cancel"
-                    icon="pi pi-times"
-                    severity="secondary"
-                    [outlined]="true"
-                    (click)="cancelIndexing()"
-                  ></button>
-                  <button
-                    pButton
-                    type="button"
-                    label="Confirm & Index"
-                    icon="pi pi-check"
-                    severity="success"
-                    (click)="confirmOCRResults()"
-                  ></button>
-                </div>
+            <!-- Text processing section -->
+            <div class="hil-text-container">
+              <div class="hil-text-header">
+                <h4 class="hil-text-title">
+                  <i class="pi pi-sparkles" style="color: #f59e0b; margin-right: 0.5rem;"></i>
+                  Résultats de l'OCR
+                </h4>
+                <p class="hil-text-subtitle">Vérifiez et corrigez le texte extrait par l'intelligence artificielle avant l'indexation.</p>
+              </div>
+              <textarea
+                [(ngModel)]="correctedText"
+                placeholder="Corrigez les erreurs du texte OCR ici..."
+                class="correction-textarea"
+              ></textarea>
+              <div class="hil-actions">
+                <button
+                  pButton
+                  type="button"
+                  label="Annuler"
+                  icon="pi pi-times"
+                  severity="secondary"
+                  [outlined]="true"
+                  (click)="cancelIndexing()"
+                ></button>
+                <button
+                  pButton
+                  type="button"
+                  label="Confirmer et Indexer"
+                  icon="pi pi-check"
+                  severity="success"
+                  (click)="confirmOCRResults()"
+                ></button>
               </div>
             </div>
           </div>

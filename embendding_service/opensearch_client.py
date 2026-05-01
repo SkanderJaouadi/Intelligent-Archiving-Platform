@@ -149,8 +149,52 @@ def _ensure_index_exists() -> None:
         print(f"[_ensure_index_exists] WARNING: Could not ensure index exists — {e}")
 
 
+def _ensure_pipeline_exists() -> None:
+    """
+    Ensure the hybrid-pipeline exists in OpenSearch for hybrid search combining
+    keyword and neural search results.
+    """
+    pipeline_url = f"{OPENSEARCH_URL}/_search/pipeline/{PIPELINE_NAME}"
+    try:
+        r = requests.get(pipeline_url, headers=_HEADERS, timeout=10)
+        if r.status_code == 200:
+            return  # Pipeline exists
+    except Exception:
+        pass
+        
+    pipeline_config = {
+        "description": "Post processor for hybrid search",
+        "phase_results_processors": [
+            {
+                "normalization-processor": {
+                    "normalization": {
+                        "technique": "min_max"
+                    },
+                    "combination": {
+                        "technique": "arithmetic_mean",
+                        "parameters": {
+                            "weights": [0.3, 0.7]
+                        }
+                    }
+                }
+            }
+        ]
+    }
+    
+    try:
+        r = requests.put(pipeline_url, json=pipeline_config, headers=_HEADERS, timeout=10)
+        if r.status_code in (200, 201):
+            print(f"[_ensure_pipeline_exists] Successfully created search pipeline {PIPELINE_NAME}")
+        else:
+            print(f"[_ensure_pipeline_exists] WARNING: Failed to create pipeline — status={r.status_code}")
+            print(f"  {r.text[:300]}")
+    except Exception as e:
+        print(f"[_ensure_pipeline_exists] WARNING: Could not ensure pipeline exists — {e}")
+
+
 # Call at module import time
 _ensure_index_exists()
+_ensure_pipeline_exists()
 
 
 # ---------------------------------------------------------------------------

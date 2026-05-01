@@ -1,0 +1,618 @@
+{
+  "name": "Intelligent-Archiving-Platform",
+  "path": "c:\\Users\\GAMING\\Desktop\\Intelligent-Archiving-Platform",
+  "type": "directory",
+  "children": [
+    {
+      "name": "-p",
+      "type": "folder"
+    },
+    {
+      "name": "app",
+      "type": "folder",
+      "children": [
+        {
+          "name": "backend-springboot",
+          "type": "folder",
+          "children": [
+            {
+              "name": "src",
+              "type": "folder",
+              "children": [
+                {
+                  "name": "main",
+                  "type": "folder",
+                  "children": [
+                    {
+                      "name": "java",
+                      "type": "folder",
+                      "children": [
+                        {
+                          "name": "com",
+                          "type": "folder",
+                          "children": [
+                            {
+                              "name": "example",
+                              "type": "folder",
+                              "children": [
+                                {
+                                  "name": "scannerfeature",
+                                  "type": "folder",
+                                  "children": [
+                                    {
+                                      "name": "backend",
+                                      "type": "folder",
+                                      "children": [
+                                        {
+                                          "name": "config",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "StorageProperties.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "WebConfig.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "controller",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "ConfirmRequest.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "DocumentController.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "dto",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "ApiErrorResponse.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "BackendHealthResponse.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "StorageResult.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "StoredDocumentSummary.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "UploadResponse.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "exception",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "InvalidUploadException.java",
+                                              "type": "file"
+                                            },
+                                            {
+                                              "name": "StorageException.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "pipeline",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "request",
+                                              "type": "folder"
+                                            },
+                                            {
+                                              "name": "PipelineServiceClient.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "service",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "DocumentStorageService.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "web",
+                                          "type": "folder",
+                                          "children": [
+                                            {
+                                              "name": "GlobalExceptionHandler.java",
+                                              "type": "file"
+                                            }
+                                          ]
+                                        },
+                                        {
+                                          "name": "ScannerFeatureBackendApplication.java",
+                                          "type": "file"
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            }
+                          ]
+                        }
+                      ]
+                    },
+                    {
+                      "name": "resources",
+                      "type": "folder",
+                      "children": [
+                        {
+                          "name": "application.properties",
+                          "type": "file"
+                        },
+                        {
+                          "name": "application.yml",
+                          "type": "file"
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "name": "pom.xml",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "frontend-angular",
+          "type": "folder",
+          "children": [
+            {
+              "name": ".angular",
+              "type": "folder"
+            },
+            {
+              "name": "public",
+              "type": "folder",
+              "children": [
+                {
+                  "name": "favicon.ico",
+                  "type": "file"
+                }
+              ]
+            },
+            {
+              "name": "src",
+              "type": "folder",
+              "children": [
+                {
+                  "name": "app",
+                  "type": "folder",
+                  "children": [
+                    {
+                      "name": "query-page",
+                      "type": "folder",
+                      "children": [
+                        {
+                          "name": "query-page.component.css",
+                          "type": "file"
+                        },
+                        {
+                          "name": "query-page.component.html",
+                          "type": "file"
+                        },
+                        {
+                          "name": "query-page.component.ts",
+                          "type": "file"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "scanner-page",
+                      "type": "folder",
+                      "children": [
+                        {
+                          "name": "scanner-page.component.css",
+                          "type": "file"
+                        },
+                        {
+                          "name": "scanner-page.component.html",
+                          "type": "file"
+                        },
+                        {
+                          "name": "scanner-page.component.spec.ts",
+                          "type": "file"
+                        },
+                        {
+                          "name": "scanner-page.component.ts",
+                          "type": "file"
+                        }
+                      ]
+                    },
+                    {
+                      "name": "app.component.css",
+                      "type": "file"
+                    },
+                    {
+                      "name": "app.component.html",
+                      "type": "file"
+                    },
+                    {
+                      "name": "app.component.spec.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "app.component.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "app.config.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "app.routes.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "document-api.service.spec.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "document-api.service.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "models.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "pipeline-api.service.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "scanner-api.service.spec.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "scanner-api.service.ts",
+                      "type": "file"
+                    },
+                    {
+                      "name": "scanner-theme.ts",
+                      "type": "file"
+                    }
+                  ]
+                },
+                {
+                  "name": "index.html",
+                  "type": "file"
+                },
+                {
+                  "name": "main.ts",
+                  "type": "file"
+                },
+                {
+                  "name": "styles.css",
+                  "type": "file"
+                }
+              ]
+            },
+            {
+              "name": ".editorconfig",
+              "type": "file"
+            },
+            {
+              "name": ".gitignore",
+              "type": "file"
+            },
+            {
+              "name": "README.md",
+              "type": "file"
+            },
+            {
+              "name": "angular.json",
+              "type": "file"
+            },
+            {
+              "name": "package-lock.json",
+              "type": "file"
+            },
+            {
+              "name": "package.json",
+              "type": "file"
+            },
+            {
+              "name": "proxy.conf.json",
+              "type": "file"
+            },
+            {
+              "name": "tsconfig.app.json",
+              "type": "file"
+            },
+            {
+              "name": "tsconfig.json",
+              "type": "file"
+            },
+            {
+              "name": "tsconfig.spec.json",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "pipeline_service",
+          "type": "folder",
+          "children": [
+            {
+              "name": "README.md",
+              "type": "file"
+            },
+            {
+              "name": "launcher.py",
+              "type": "file"
+            },
+            {
+              "name": "main.py",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "README.md",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "chunk_service",
+      "type": "folder",
+      "children": [
+        {
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "name": "__init__.py",
+          "type": "file"
+        },
+        {
+          "name": "chunk_builder.py",
+          "type": "file"
+        },
+        {
+          "name": "main.py",
+          "type": "file"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "file"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "demo",
+      "type": "folder",
+      "children": [
+        {
+          "name": "static",
+          "type": "folder",
+          "children": [
+            {
+              "name": "index.html",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "name": "__init__.py",
+          "type": "file"
+        },
+        {
+          "name": "embedding_viz.py",
+          "type": "file"
+        },
+        {
+          "name": "main.py",
+          "type": "file"
+        },
+        {
+          "name": "pipeline_index.py",
+          "type": "file"
+        },
+        {
+          "name": "pipeline_query.py",
+          "type": "file"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "file"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "embendding_service",
+      "type": "folder",
+      "children": [
+        {
+          "name": "config",
+          "type": "folder",
+          "children": [
+            {
+              "name": "__init__.py",
+              "type": "file"
+            },
+            {
+              "name": "config.py",
+              "type": "file"
+            },
+            {
+              "name": "setup_config.py",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "name": "__init__.py",
+          "type": "file"
+        },
+        {
+          "name": "embedder.py",
+          "type": "file"
+        },
+        {
+          "name": "main.py",
+          "type": "file"
+        },
+        {
+          "name": "opensearch_client.py",
+          "type": "file"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "file"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "file"
+        },
+        {
+          "name": "reranker.py",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "ocr_service",
+      "type": "folder",
+      "children": [
+        {
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "name": "__init__.py",
+          "type": "file"
+        },
+        {
+          "name": "main.py",
+          "type": "file"
+        },
+        {
+          "name": "ocr.py",
+          "type": "file"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "file"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": "storage_service",
+      "type": "folder",
+      "children": [
+        {
+          "name": "config",
+          "type": "folder",
+          "children": [
+            {
+              "name": "__init__.py",
+              "type": "file"
+            },
+            {
+              "name": "config.py",
+              "type": "file"
+            }
+          ]
+        },
+        {
+          "name": ".env.example",
+          "type": "file"
+        },
+        {
+          "name": "README.md",
+          "type": "file"
+        },
+        {
+          "name": "__init__.py",
+          "type": "file"
+        },
+        {
+          "name": "bucket.py",
+          "type": "file"
+        },
+        {
+          "name": "main.py",
+          "type": "file"
+        },
+        {
+          "name": "object.py",
+          "type": "file"
+        },
+        {
+          "name": "poetry.lock",
+          "type": "file"
+        },
+        {
+          "name": "pyproject.toml",
+          "type": "file"
+        }
+      ]
+    },
+    {
+      "name": ".gitignore",
+      "type": "file"
+    },
+    {
+      "name": "README.md",
+      "type": "file"
+    }
+  ],
+  "metadata": {
+    "generated": "2026-04-29T15:08:43.542Z",
+    "generator": "FileTree Pro Extension",
+    "version": "0.2.0",
+    "showIcons": false,
+    "maxDepth": 10
+  }
+}
