@@ -40,10 +40,10 @@
   margin: 0 auto;
 }
 
-/* Center workspace when only one card is visible (indexing/hitl) */
-.workspace-grid:has(> .preview-card:only-child) {
+/* Center workspace when only one main card is shown */
+.workspace-grid.single-card-layout {
   grid-template-columns: 1fr;
-  max-width: 900px;
+  max-width: 1320px;
   width: 100%;
   margin: 0 auto;
   padding: 0 1.5rem;
@@ -87,11 +87,37 @@
   color: #475569;
 }
 
-/* Center preview card when showing indexing animation */
-:host ::ng-deep .workspace-grid:has(> .preview-card:only-child) .preview-card {
+/* Keep preview card centered and larger when shown alone */
+:host ::ng-deep .workspace-grid.single-card-layout .preview-card {
   margin: 0 auto;
   width: 100%;
-  max-width: 900px;
+  max-width: 1240px;
+}
+
+/* Dedicated HIL card should also be centered and wide */
+:host ::ng-deep .human-loop-card {
+  margin: 0 auto;
+  width: 100%;
+  max-width: 1320px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.88));
+  border: 1px solid rgba(148, 163, 184, 0.2);
+  box-shadow:
+    0 28px 60px rgba(2, 6, 23, 0.28),
+    inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  backdrop-filter: blur(18px);
+}
+
+:host ::ng-deep .human-loop-card .p-card-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+}
+
+:host ::ng-deep .human-loop-card .p-card-content {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
 }
 
 .control-stack {
@@ -605,7 +631,7 @@
 }
 
 @media (min-width: 1080px) {
-  .workspace-grid:not(:has(> .preview-card:only-child)) {
+  .workspace-grid:not(.single-card-layout) {
     grid-template-columns: minmax(22rem, 28rem) minmax(0, 1fr);
     align-items: stretch;
   }
@@ -834,14 +860,15 @@
 /* Human-in-the-loop interface */
 .human-in-loop-interface {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2rem;
   padding: 1rem 0;
-  align-items: start;
+  align-items: stretch;
   width: 100%;
+  max-width: 1260px;
+  margin: 0 auto;
   flex: 1;
-  min-height: auto;
-  height: auto;
+  min-height: 0;
 }
 
 .hil-image-container {
@@ -849,7 +876,8 @@
   flex-direction: column;
   gap: 1rem;
   width: 100%;
-  height: fit-content;
+  min-width: 0;
+  min-height: 0;
 }
 
 .hil-section-label {
@@ -882,9 +910,8 @@
   align-items: center;
   justify-content: center;
   width: 100%;
-  height: 550px;
-  min-height: 500px;
-  max-height: 600px;
+  min-height: clamp(620px, 72vh, 760px);
+  max-height: clamp(620px, 72vh, 760px);
   overflow: auto;
   box-shadow: 
     inset 0 2px 4px rgba(0,0,0,0.02),
@@ -904,7 +931,7 @@
 .hil-preview-img {
   display: block;
   max-width: 100%;
-  max-height: 550px;
+  max-height: 100%;
   width: auto;
   height: auto;
   object-fit: contain;
@@ -930,8 +957,8 @@
   border: 1px solid rgba(148, 163, 184, 0.2);
   width: 100%;
   height: auto;
-  min-height: 500px;
-  max-height: 600px;
+  min-height: clamp(620px, 72vh, 760px);
+  max-height: clamp(620px, 72vh, 760px);
   box-shadow: 
     0 20px 40px -20px rgba(0,0,0,0.1),
     0 0 0 1px rgba(0,0,0,0.02);
@@ -970,8 +997,8 @@
   font-size: 15px;
   line-height: 1.7;
   color: #1e293b;
-  min-height: 300px;
-  max-height: 450px;
+  min-height: 0;
+  max-height: none;
   box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.03);
   transition: all 0.2s ease;
   overflow-y: auto;
@@ -1004,24 +1031,25 @@
 @media (max-width: 1200px) {
   .human-in-loop-interface {
     grid-template-columns: 1fr;
+    max-width: 760px;
   }
 
   .hil-image-frame {
-    height: 400px;
-    min-height: 350px;
+    min-height: 460px;
+    max-height: 460px;
   }
 
   .hil-preview-img {
-    max-height: 400px;
+    max-height: 100%;
   }
 
   .hil-text-container {
-    min-height: auto;
-    max-height: none;
+    min-height: 460px;
+    max-height: 460px;
   }
 
   .correction-textarea {
-    min-height: 250px;
+    min-height: 220px;
     max-height: none;
   }
 }

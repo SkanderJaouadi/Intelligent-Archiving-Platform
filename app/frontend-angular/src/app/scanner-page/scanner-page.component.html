@@ -4,7 +4,7 @@
   <div class="background-orb orb-a"></div>
   <div class="background-orb orb-b"></div>
 
-  <div class="workspace-grid">
+  <div class="workspace-grid" [class.single-card-layout]="indexingInProgress || showHumanInLoop">
     <!-- Control Card (Sidebar) -->
     @if (!scanResult && !indexingInProgress && !showHumanInLoop) {
       <p-card
@@ -363,11 +363,13 @@
     }
 
     <!-- Preview Card (Main Content) -->
-    <p-card
-      [header]="indexingInProgress ? 'Indexation en cours' : showHumanInLoop ? 'Correction humaine' : 'Document numerise'"
-      [subheader]="indexingInProgress ? 'Traitement du document dans le pipeline d\'indexation' : showHumanInLoop ? 'Vérifiez et corrigez les résultats OCR' : 'Verifiez le document avant de l\'enregistrer cote serveur.'"
-      styleClass="preview-card"
-    >
+    @if (!showHumanInLoop) {
+      <p-card
+        class="preview-card-host"
+        [header]="indexingInProgress ? 'Indexation en cours' : 'Document numerise'"
+        [subheader]="indexingInProgress ? 'Traitement du document dans le pipeline d\'indexation' : 'Verifiez le document avant de l\'enregistrer cote serveur.'"
+        styleClass="preview-card"
+      >
       <div class="preview-stack">
         <!-- Action buttons for navigation -->
         @if (!indexingInProgress && !showHumanInLoop) {
@@ -437,66 +439,6 @@
                   }
                   <span>Indexation</span>
                 </div>
-              </div>
-            </div>
-          </div>
-        } @else if (showHumanInLoop && scanResult) {
-          <!-- Human-in-the-loop interface - Side-by-side layout -->
-          <div class="human-in-loop-interface">
-            <!-- Image section -->
-            <div class="hil-image-container">
-              <h4 class="hil-section-label">
-                <i class="pi pi-image"></i>
-                Aperçu du document scanné
-              </h4>
-              <div class="hil-image-frame">
-                <a
-                  class="image-preview-link"
-                  [href]="fullResolutionUrl || previewUrl || '#'"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <img
-                    class="hil-preview-img"
-                    [src]="previewUrl"
-                    [alt]="scanResult.fileName || 'Document scan'"
-                  />
-                </a>
-              </div>
-            </div>
-
-            <!-- Text processing section -->
-            <div class="hil-text-container">
-              <div class="hil-text-header">
-                <h4 class="hil-text-title">
-                  <i class="pi pi-sparkles" style="color: #f59e0b; margin-right: 0.5rem;"></i>
-                  Résultats de l'OCR
-                </h4>
-                <p class="hil-text-subtitle">Vérifiez et corrigez le texte extrait par l'intelligence artificielle avant l'indexation.</p>
-              </div>
-              <textarea
-                [(ngModel)]="correctedText"
-                placeholder="Corrigez les erreurs du texte OCR ici..."
-                class="correction-textarea"
-              ></textarea>
-              <div class="hil-actions">
-                <button
-                  pButton
-                  type="button"
-                  label="Annuler"
-                  icon="pi pi-times"
-                  severity="secondary"
-                  [outlined]="true"
-                  (click)="cancelIndexing()"
-                ></button>
-                <button
-                  pButton
-                  type="button"
-                  label="Confirmer et Indexer"
-                  icon="pi pi-check"
-                  severity="success"
-                  (click)="confirmOCRResults()"
-                ></button>
               </div>
             </div>
           </div>
@@ -592,6 +534,72 @@
           </div>
         }
       </div>
-    </p-card>
+      </p-card>
+    }
+
+    @if (showHumanInLoop && scanResult) {
+      <p-card
+        class="human-loop-card-host"
+        header="Correction humaine"
+        subheader="Verifiez et corrigez les resultats OCR avant de continuer l'indexation."
+        styleClass="human-loop-card"
+      >
+        <div class="human-in-loop-interface">
+          <div class="hil-image-container">
+            <h4 class="hil-section-label">
+              <i class="pi pi-image"></i>
+              Apercu du document scanne
+            </h4>
+            <div class="hil-image-frame">
+              <a
+                class="image-preview-link"
+                [href]="fullResolutionUrl || previewUrl || '#'"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                <img
+                  class="hil-preview-img"
+                  [src]="previewUrl"
+                  [alt]="scanResult.fileName || 'Document scan'"
+                />
+              </a>
+            </div>
+          </div>
+
+          <div class="hil-text-container">
+            <div class="hil-text-header">
+              <h4 class="hil-text-title">Resultats de l'OCR</h4>
+              <p class="hil-text-subtitle">
+                Verifiez et corrigez le texte extrait par l'intelligence artificielle avant l'indexation.
+              </p>
+            </div>
+            <textarea
+              [(ngModel)]="correctedText"
+              placeholder="Corrigez les erreurs du texte OCR ici..."
+              class="correction-textarea"
+            ></textarea>
+            <div class="hil-actions">
+              <button
+                pButton
+                type="button"
+                label="Annuler"
+                icon="pi pi-times"
+                severity="secondary"
+                [outlined]="true"
+                (click)="cancelIndexing()"
+              ></button>
+              <button
+                pButton
+                type="button"
+                label="Confirmer et Indexer"
+                icon="pi pi-check"
+                severity="success"
+                (click)="confirmOCRResults()"
+              ></button>
+            </div>
+          </div>
+        </div>
+      </p-card>
+    }
   </div>
 </section>
