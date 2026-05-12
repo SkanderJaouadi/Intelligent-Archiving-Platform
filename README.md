@@ -1,32 +1,47 @@
-# Intelligent Document Archiving & Advanced Search Platform
+# Intelligent Document Archiving Platform
 
-## 📌 Project Overview
+## 📌 Purpose
 
-This repository contains the implementation of my **Final Year Project (PFE)** titled:
+This repository is a complete **Intelligent Document Archiving Platform** designed to extract, index, and search large-scale administrative documents with modern AI techniques.
 
-**"Design and Deployment of an Intelligent Archiving Platform with Advanced Search for Large‑Scale Administrative Documents"**.
+It is a deployable, multi-service system that combines:
 
-The goal of this project is to build a scalable platform capable of:
+- OCR extraction for scanned images and PDFs
+- Layout-aware document reconstruction
+- Chunking and token-aware text segmentation
+- Vector embeddings for semantic search
+- Re-ranking for high-quality retrieval
+- Storage, orchestration, frontend, and backend integration
 
-- Extracting information from documents (images & PDFs)
-- Comparing and evaluating multiple OCR engines to achieve optimal recognition quality
-- Structuring and chunking extracted content
-- Generating embeddings for semantic search
-- Storing documents and metadata efficiently
-- Enabling intelligent document retrieval using modern AI techniques
-
-The system follows a **microservices-oriented architecture**, where each main processing phase is isolated into its own service.
+> Use this README as the single source of truth when explaining the project, architecture, and service responsibilities.
 
 ---
 
-## 🏗️ Repository Structure
+## 🧠 Project Summary
+
+The platform is built around a **document processing pipeline**. Each stage is implemented as a separate service so components can evolve independently:
+
+1. **Storage Service** — stores original documents, chunk metadata, and archived files in a Ceph/S3-compatible storage layer.
+2. **OCR Service** — performs structured OCR using **PaddleOCR-VL** and produces cleaned JSON, Markdown, and visualization outputs.
+3. **Chunk Service** — converts OCR JSON into semantic chunks with token counts, overlap handling, and page metadata.
+4. **Embedding Service** — embeds chunks and queries using **Qwen3**, and reranks candidate results during search.
+5. **Pipeline Service** — orchestrates the full workflow through a FastAPI endpoint layer and manages document ingestion, review, and query handling.
+6. **UI / App** — includes an Angular frontend, a Spring Boot backend, and a demo app for visualizing document search results.
+
+---
+
+## 📁 Repository Structure
 
 ```
 .
 ├── app/
-├── ocr_service/
+│   ├── backend-springboot/
+│   ├── frontend-angular/
+│   └── pipeline_service/
 ├── chunk_service/
-├── embedding_service/
+├── demo/
+├── embendding_service/
+├── ocr_service/
 ├── storage_service/
 └── README.md
 ```
