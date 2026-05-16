@@ -1,222 +1,90 @@
 # Embedding & Reranking Service — Qwen3 Pipeline
 
-## 📌 Overview
+## Overview
 
-This service is responsible for transforming document chunks into vector embeddings and improving retrieval quality using a **two-stage pipeline**:
+This service converts document chunks into vector embeddings, indexes them into OpenSearch, and reranks retrieved candidates during query time.
 
-* **Embedding (Indexing & Retrieval)** using Qwen3 Embedding
-* **Reranking (Refinement during Query only)** using Qwen3-Reranker
+It includes:
 
-It is designed to work both:
+- `embedder.py` — chunk embedding, query embedding, and search orchestration
+- `opensearch_client.py` — OpenSearch index creation, document indexing, and hybrid search
+- `reranker.py` — candidate reranking using Qwen3 scoring
+- `main.py` — CLI for indexing, query embedding, and reranking
 
-* as a **standalone CLI tool**
-* and as part of a **larger document understanding system**
-
----
-
-## 🧠 Pipeline Architecture
-
-### 🔹 Indexing Phase 
-
-```
-Chunks (JSON)
-      ↓
-Embedding 
-      ↓
-Stored Embeddings (OpenSearch)
-```
-
----
-
-### 🔹 Query Phase (Online)
-
-```
-User Query
-      ↓
-Query Embedding 
-      ↓
-Vector Search (Top-K candidates)
-      ↓
-Reranker 
-      ↓
-Final Ranked Results
-```
-
----
-
-### 🌍 Global Project Pipeline
-
-```
-Document
-   ↓
-OCR Service
-   ↓
-Chunk Service
-   ↓
-Embedding Service (Indexing Phase)
-   ↓
-(OpenSearch — Placeholder)
-
-Query Phase:
-   → Query Embedding
-   → Retrieval
-   → Reranking
-   ↓
-Final Retrieval System
-```
-
----
-
-## ⚙️ Installation
-
-### 1️⃣ Install dependencies
+## Installation
 
 ```bash
+cd embendding_service
 poetry install
 ```
 
----
+## How It Works
 
-## 🧩 Components Description
+### Indexing
 
-### 1. Embedder (`embedder.py`)
+1. `index_chunks(...)` reads chunk JSON
+2. Generates Qwen3 embeddings for each chunk
+3. Calls `index_doc(...)` to store each chunk in OpenSearch
 
-Responsible for generating vector representations.
+### Retrieval
 
-#### Key Features:
+1. `search(...)` embeds the query
+2. Executes a hybrid OpenSearch search combining BM25 and kNN
+3. Returns top-K hits for reranking
 
-* Uses **Qwen3 Embedding model**
-* Supports:
+### Reranking
 
-  * Document chunk embedding (**index phase**)
-  * Query embedding (**query phase**)
+`rerank(...)` scores candidates with a Qwen3 reranker prompt and returns a ranked result list.
 
-#### Asymmetric Setup:
+## Core Retrieval Method
 
-* **Chunks → no instruct**
-* **Query → with instruct**
+This project uses a hybrid retrieval method:
 
-#### Functions:
+- BM25 full-text search on the `text` field
+- kNN vector search on the `embedding` field
+- OpenSearch hybrid pipeline combines the scores
 
-* `index_chunks(file)`
-* `embed_query(text)`
+The OpenSearch index is configured with:
 
----
+- `embedding` as `knn_vector`
+- `space_type: cosinesimil`
+- HNSW index parameters
+- a search pipeline that normalizes scores and computes an arithmetic mean
 
-### 2. Reranker (`reranker.py`)
-
-Used **only during the query phase** to improve ranking.
-
-#### Key Idea:
-
-Instead of similarity, it computes:
-
-```
-Score = P(yes) / (P(yes) + P(no))
-```
-
-Meaning:
-**"Does this document answer the query?"**
-
----
-
-#### Prompt Format:
-
-```
-<instruct>
-Query: ...
-Document: ...
-Relevant:
-```
-
----
-
-#### Output:
-
-* Reorders retrieved candidates
-* Keeps `chunk_id` as pointer to original data
-
----
-
-### 3. CLI Interface (`main.py`)
-
-Provides 3 main commands:
-
-| Command  | Description                          |
-| -------- | ------------------------------------ |
-| `index`  | Embed chunks (index phase)           |
-| `query`  | Embed a query                        |
-| `rerank` | Rerank candidates (query phase only) |
-
----
-
-## 🚀 Usage
-
-### 1️⃣ Index (Embed chunks)
+## CLI Usage
 
 ```bash
-poetry run python main.py index --file chunks.json
+poetry run python main.py index --file <chunks.json>
+poetry run python main.py query --text "Search query"
+poetry run python main.py rerank --query "Search query" --candidates candidates.json --top-n 10
 ```
 
-Optional preview:
+### Commands
 
-```bash
-poetry run python main.py index --file chunks.json --preview
-```
+- `index` — embed chunks and optionally upload them to OpenSearch
+- `query` — embed a query and save the vector
+- `rerank` — rerank candidate hits with the reranker model
 
----
+## Outputs
 
-### 2️⃣ Query (Embed a query)
+- `chunks_embedded.json` — embedded chunk documents
+- `query_embedding.json` — query embedding vector
+- `rerank_results.json` — reranked candidates output
 
-```bash
-poetry run python main.py query --text "What is this document about?"
-```
+## Files
 
----
+- `embedder.py` — embedding and search logic
+- `opensearch_client.py` — OpenSearch index and hybrid retrieval
+- `reranker.py` — candidate reranker logic
+- `main.py` — CLI interface
 
-### 3️⃣ Rerank (Query Phase Only)
-
-```bash
-poetry run python main.py rerank \
-  --query "invoice total amount" \
-  --candidates candidates.json \
-  --top-n 10
-```
-
----
-
-## 📂 Outputs
-
-
-### 🔹 1. Embedded Chunks Output
-
-File:
+## Role in the Pipeline
 
 ```
-chunks_embedded.json
+Document → OCR Service → Chunk Service → Embedding Service → OpenSearch → Query + Rerank
 ```
 
-Structure:
-
-```json
-[
-  {
-    "_id": "chunk_1",
-    "text": "This is a chunk...",
-    "embedding": [0.12, -0.45, ...]
-  }
-]
-```
-
----
-
-### 🔹 2. Query Embedding Output
-
-File:
-
-```
-query_embedding.json
-```
+The embedding service is responsible for producing indexed document vectors and serving search candidates to the reranker.
 
 Structure:
 

@@ -1,81 +1,32 @@
 # Chunk Service — PaddleOCR JSON to Document Chunks
 
-## 📌 Overview
+## Overview
 
-The **Chunk Service** processes the JSON outputs from **OCR Service (PaddleOCR‑VL)** and converts the detected text and layout into **tokenized chunks** ready for embeddings.
+The Chunk Service converts PaddleOCR-VL JSON output into document-level chunks that are ready for embedding and indexing.
 
-This service is responsible for:
+It is implemented in `main.py`, which calls `build_chunks(...)` from `chunk_builder.py`.
 
-* Normalizing OCR text
-* Splitting content into logical chunks per page
-* Handling overlaps between chunks
-* Saving structured JSON output for downstream processing (embedding service, search)
-
-It ensures that long documents are broken into manageable pieces while preserving semantic context.
-
----
-
-## ⚙️ Installation
-
-Install project dependencies using Poetry:
+## Installation
 
 ```bash
+cd chunk_service
 poetry install
 ```
 
-Ensure that the OCR outputs (JSON files) exist in the specified directory before running this service.
-
----
-
-## 🧠 Tokenization and Chunking
-
-This service uses **Qwen3 tokenizer** from HuggingFace to count tokens and split text.
-
-Chunk splitting uses `max_tokens` and `overlap_ratio` parameters to manage chunk length and preserve context between chunks.
-
----
-
-## 🗂️ Output
-
-The service generates a single JSON file per document containing all chunks with metadata:
-
-* **chunk_id** — Unique ID for each chunk
-* **document_id** — Original document name or ID
-* **page** — Page number of the chunk
-* **chunk_index** — Sequential index of the chunk
-* **text** — Chunk text content
-* **token_count** — Number of tokens in the chunk
-* **bbox** — Bounding box covering all merged blocks in the chunk
-* **block_ids** — IDs of original OCR blocks included in the chunk
-* **contains_image_ocr** — Flag indicating if an image block exists
-
-Example output directory:
-
-```
-chunks/
-└── document_name_chunks.json
-```
-
----
-
-## 🚀 CLI Usage
-
-### Process a single OCR JSON file
+## CLI Usage
 
 ```bash
 poetry run python main.py --input path/to/document.json
 ```
 
-### CLI Options
+### Options
 
-| Option         | Description                                           |
-| -------------- | ----------------------------------------------------- |
-| `--input`      | Path to PaddleOCR JSON file (required)                |
-| `--output`     | Directory to store chunked JSON (default: `./chunks`) |
-| `--max-tokens` | Maximum tokens per chunk (default: 500)               |
-| `--min-tokens` | Minimum tokens per chunk (default: 150)               |
-| `--overlap`    | Overlap ratio between chunks (0-1, default: 0.2)      |
-| `--dry-run`    | Only print chunk statistics, do not save output       |
+- `--input` — path to a PaddleOCR JSON file
+- `--output` — directory to save chunk JSON files (default: `./chunks`)
+- `--max-tokens` — maximum tokens per chunk (default: `500`)
+- `--min-tokens` — minimum tokens per chunk (default: `150`)
+- `--overlap` — chunk overlap ratio between 0 and 1 (default: `0.2`)
+- `--dry-run` — print chunk statistics without writing output
 
 ### Example
 
@@ -87,20 +38,35 @@ poetry run python main.py \
   --overlap 0.2
 ```
 
-This will generate a JSON file containing all chunks with metadata as described above.
+## Output Format
 
----
-
-## 🏗️ Role in Global Pipeline
+The service writes a JSON file for the document, typically named:
 
 ```
-Document → Storage Service → OCR Service → Chunk Service → Embedding Service 
+<document_id>_chunks.json
 ```
 
-The Chunk Service prepares the document for embedding and semantic search.
+Each chunk contains metadata such as:
 
----
+- `chunk_id` — unique chunk identifier
+- `document_id` — original document base name
+- `page` — source page number
+- `chunk_index` — chunk position index
+- `text` — chunk text content
+- `token_count` — token count for the chunk
+- `bbox` — bounding box covering merged OCR blocks
+- `block_ids` — original OCR block IDs included in the chunk
+- `contains_image_ocr` — whether the chunk contains OCR from image blocks
 
-## 📖 Related Documentation
+## How It Works
 
-Refer to the **OCR Service README** for input preparation and **embedding service** for downstream usage.
+`build_chunks(...)` reads OCR JSON, tokenizes text, and creates overlapping chunks using the specified `max_tokens`, `min_tokens`, and `overlap_ratio`.
+
+## Role in the Pipeline
+
+```
+Document → OCR Service → Chunk Service → Embedding Service
+```
+
+The chunk output is consumed by the embedding service for vector indexing.
+
